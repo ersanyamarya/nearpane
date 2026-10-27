@@ -1,4 +1,9 @@
 <resources>
 
     <style name="Theme.Nearpane" parent="Theme.AppCompat.DayNight.NoActionBar" />
+
+    <!-- Android 11 and below: the name and logo are the window background, shown until the first frame. -->
+    <style name="Theme.Nearpane.Starting" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_screen</item>
+    </style>
 </resources>

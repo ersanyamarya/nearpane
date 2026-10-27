@@ -24,7 +24,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Nearpane">
+        android:theme="@style/Theme.Nearpane.Starting">
         <activity
             android:name=".MainActivity"
             android:exported="true"
