@@ -24,7 +24,8 @@ object Native {
     @JvmStatic external fun setSurface(surface: Surface?)
 
     /** Throwaway output used while the UI is hidden, so decoding never stops. */
-    private val sink by lazy { Surface(SurfaceTexture(false)) }
+    private val sinkTexture by lazy { SurfaceTexture(false) } // must stay referenced or the surface is released
+    private val sink by lazy { Surface(sinkTexture) }
 
     /** Shows video on [surface], or discards it when null. */
     @JvmStatic fun display(surface: Surface?) = setSurface(surface ?: sink)
