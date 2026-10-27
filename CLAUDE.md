@@ -19,7 +19,7 @@ Nearpane is an Android TV app (Kotlin + Compose for TV + NDK C) that acts as a w
 
 - `app/src/main/cpp/` — UxPlay core (fetched into `third_party/` by `scripts/setup-deps.sh`, gitignored, pinned commits) + our `dnssd_android.c` (TXT records only) and `native_bridge.c` (JNI + MediaCodec decoder with its own drain thread).
 - mDNS is registered from Kotlin (`airplay/Receiver.kt`, NsdManager) using the TXT bytes native builds. `raop_set_dnssd` must run before the TXT records are built (it sets the public key).
-- Milestone 1 is video-only H.264; audio, foreground service and boot start come later.
+- H.264 video via MediaCodec; AAC-ELD/LC audio via MediaCodec + AAudio (`audio.c`). Only AAC is advertised (`cn=2,3`) because there is no ALAC decoder. Foreground service and boot start come later.
 - No device in CI: testing needs the real TV on the same Wi-Fi (`adb connect <ip>:5555`); emulator NAT hides mDNS.
 
 ## Commands

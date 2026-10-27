@@ -60,7 +60,7 @@ int dnssd_register_raop(dnssd_t *dnssd, unsigned short port)
     const char *sf = dnssd->pin_pw == 1 ? "0x8c" : dnssd->pin_pw ? "0x84" : RAOP_SF;
     snprintf(features, sizeof(features), "0x%X,0x%X", dnssd->features1, dnssd->features2);
     t->length = 0;
-    return txt_add(t, "ch", RAOP_CH) || txt_add(t, "cn", RAOP_CN) || txt_add(t, "da", RAOP_DA) ||
+    return txt_add(t, "ch", RAOP_CH) || txt_add(t, "cn", "2,3") || txt_add(t, "da", RAOP_DA) ||
            txt_add(t, "et", RAOP_ET) || txt_add(t, "vv", RAOP_VV) || txt_add(t, "ft", features) ||
            txt_add(t, "am", GLOBAL_MODEL) || txt_add(t, "md", RAOP_MD) || txt_add(t, "rhd", RAOP_RHD) ||
            txt_add(t, "pw", pw) || txt_add(t, "sr", RAOP_SR) || txt_add(t, "ss", RAOP_SS) ||

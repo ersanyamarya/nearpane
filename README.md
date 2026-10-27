@@ -4,7 +4,7 @@ Use your Android TV / Chromecast with Google TV as a wireless display for a Mac.
 macOS Screen Mirroring and Displays → "+" as "Nearpane". No ads, no tracking, no network traffic
 other than the receiver protocol. Works with AirPlay.
 
-Status: milestone 1 — discovery and extended desktop, video only. No audio yet.
+Status: discovery, extended desktop and audio (AAC) work. ALAC (lossless) is not supported.
 
 ## Build
 

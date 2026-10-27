@@ -37,10 +37,10 @@ add_library(nearpane SHARED
     ${UX}/logger.c ${UX}/mirror_buffer.c ${UX}/netutils.c ${UX}/pairing.c ${UX}/raop.c
     ${UX}/raop_buffer.c ${UX}/raop_ntp.c ${UX}/raop_rtp.c ${UX}/raop_rtp_mirror.c ${UX}/srp.c
     ${UX}/utils.c
-    dnssd_android.c native_bridge.c)
+    dnssd_android.c native_bridge.c audio.c)
 target_include_directories(nearpane PRIVATE ${UX} ${SSL}/include)
 target_compile_definitions(nearpane PRIVATE
     ANDROID __STDC_CONSTANT_MACROS PLIST_210 PLIST_230 OPENSSL_API_COMPAT=0x10101000L NOHOLD)
 target_compile_options(nearpane PRIVATE -O2 -Wno-unused-parameter)
 target_link_options(nearpane PRIVATE -Wl,--exclude-libs,ALL)
-target_link_libraries(nearpane llhttp playfair plist crypto mediandk android log m)
+target_link_libraries(nearpane llhttp playfair plist crypto mediandk aaudio android log m)

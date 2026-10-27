@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "audio.h"
 #include "dnssd.h"
 #include "logger.h"
 #include "raop.h"
@@ -140,6 +141,7 @@ static void end_mirroring(void)
 {
     pthread_mutex_lock(&g.lock);
     decoder_stop();
+    audio_stop();
     g.width = g.height = 0;
     pthread_mutex_unlock(&g.lock);
     notify_mirroring(0);
@@ -148,11 +150,23 @@ static void end_mirroring(void)
 static void cb_video_reset(void *cls, reset_type_t type) { (void) cls; (void) type; end_mirroring(); }
 static void cb_conn_reset(void *cls, int reason) { (void) cls; (void) reason; end_mirroring(); }
 
-/* Not used for video-only mirroring: accept everything, do nothing. */
-static void cb_audio_process(void *c, raop_ntp_t *n, audio_decode_struct *d) { (void) c; (void) n; (void) d; }
+static void cb_audio_process(void *c, raop_ntp_t *n, audio_decode_struct *d)
+{
+    (void) c; (void) n;
+    audio_decode(d->data, d->data_len);
+}
+static void cb_audio_get_format(void *c, unsigned char *ct, unsigned short *spf, bool *screen, bool *media,
+                                uint64_t *fmt)
+{
+    (void) c; (void) spf; (void) screen; (void) media; (void) fmt;
+    audio_start(*ct);
+}
+static void cb_audio_flush(void *c) { (void) c; audio_flush(); }
+static void cb_volume(void *c, float v) { (void) c; audio_set_volume_db(v); }
+
+/* Nothing to do for these: accept everything. */
 static void cb_noop(void *c) { (void) c; }
 static double cb_client_volume(void *c) { (void) c; return 0.0; }
-static void cb_volume(void *c, float v) { (void) c; (void) v; }
 static void cb_report_client(void *c, char *id, char *model, char *name, bool *admit)
 {
     (void) c; (void) id; (void) model; (void) name;
@@ -202,7 +216,8 @@ Java_com_sanyamarya_nearpane_airplay_Native_start(JNIEnv *env, jclass cls, jstri
     callbacks.video_pause = cb_noop;
     callbacks.video_resume = cb_noop;
     callbacks.video_flush = cb_noop;
-    callbacks.audio_flush = cb_noop;
+    callbacks.audio_flush = cb_audio_flush;
+    callbacks.audio_get_format = cb_audio_get_format;
     callbacks.audio_set_client_volume = cb_client_volume;
     callbacks.audio_set_volume = cb_volume;
 
