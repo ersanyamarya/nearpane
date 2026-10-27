@@ -25,3 +25,12 @@ Requires NDK 28.2 and CMake 3.22.1 from the Android SDK. minSdk is 29.
 ## License
 
 GPL-3.0, inherited from [UxPlay](https://github.com/FDH2/UxPlay). See `LICENSE`.
+
+## Setup on the TV
+
+The receiver runs as a foreground service and, with "Start on boot" on, starts after a reboot.
+To let it bring the picture to the front when the Mac connects, grant the overlay permission once:
+
+```bash
+adb shell appops set com.sanyamarya.nearpane SYSTEM_ALERT_WINDOW allow
+```

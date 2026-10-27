@@ -276,10 +276,15 @@ Java_com_sanyamarya_nearpane_airplay_Native_stop(JNIEnv *env, jclass cls)
 JNIEXPORT void JNICALL
 Java_com_sanyamarya_nearpane_airplay_Native_setSurface(JNIEnv *env, jclass cls, jobject surface)
 {
+    ANativeWindow *window = surface ? ANativeWindow_fromSurface(env, surface) : NULL;
     pthread_mutex_lock(&g.lock);
-    decoder_stop();
-    if (g.window) { ANativeWindow_release(g.window); g.window = NULL; }
-    if (surface) g.window = ANativeWindow_fromSurface(env, surface);
+    /* Swap the output in place: the decoder keeps running (and keeps its reference
+     * frames) while the UI comes and goes, so no keyframe is missed. */
+    if (g.codec && (!window || AMediaCodec_setOutputSurface(g.codec, window) != AMEDIA_OK)) {
+        decoder_stop();
+    }
+    if (g.window) ANativeWindow_release(g.window);
+    g.window = window;
     decoder_start();
     pthread_mutex_unlock(&g.lock);
 }

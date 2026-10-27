@@ -8,19 +8,16 @@ import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import kotlin.random.Random
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 
 /** Runs the AirPlay receiver and announces it on the local network. */
 class Receiver(private val context: Context) : Native.Listener {
-    val mirroring: StateFlow<Boolean> get() = _mirroring
-    private val _mirroring = MutableStateFlow(false)
+    private val name = NAME
 
-    val name = "Nearpane"
     private val nsd = context.getSystemService(NsdManager::class.java)
     private val registrations = mutableListOf<NsdManager.RegistrationListener>()
 
     fun start(): Boolean {
+        Native.display(null)
         val port = Native.start(
             name, hardwareAddress(), File(context.filesDir, "pairing.key").path,
             width = 1920, height = 1080, fps = 60, listener = this,
@@ -35,10 +32,11 @@ class Receiver(private val context: Context) : Native.Listener {
         registrations.forEach { runCatching { nsd.unregisterService(it) } }
         registrations.clear()
         Native.stop()
+        Session.mirroring.value = false
     }
 
     override fun onMirroring(active: Boolean) {
-        _mirroring.value = active
+        Session.mirroring.value = active
     }
 
     private fun register(type: String, serviceName: String, port: Int, txt: ByteArray) {
@@ -68,6 +66,8 @@ class Receiver(private val context: Context) : Native.Listener {
     }
 
     companion object {
+        const val NAME = "Nearpane"
+
         private fun parseTxt(bytes: ByteArray): Map<String, String> {
             val out = LinkedHashMap<String, String>()
             var i = 0
