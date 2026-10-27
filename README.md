@@ -1,0 +1,27 @@
+# Nearpane
+
+Use your Android TV / Chromecast with Google TV as a wireless display for a Mac. It shows up in
+macOS Screen Mirroring and Displays → "+" as "Nearpane". No ads, no tracking, no network traffic
+other than the receiver protocol. Works with AirPlay.
+
+Status: milestone 1 — discovery and extended desktop, video only. No audio yet.
+
+## Build
+
+```bash
+scripts/setup-deps.sh        # once: fetches UxPlay + libplist, builds OpenSSL (needs the Android NDK)
+./gradlew installDebug       # with the TV connected over adb
+```
+
+Requires NDK 28.2 and CMake 3.22.1 from the Android SDK. minSdk is 29.
+
+## How it works
+
+- `app/src/main/cpp` — UxPlay's C protocol core plus two small files of ours: `dnssd_android.c`
+  (builds the DNS-SD TXT records) and `native_bridge.c` (JNI, hardware H.264 decode via MediaCodec).
+- `airplay/Receiver.kt` announces the services with Android's NsdManager.
+- `MainActivity.kt` shows the idle screen and the video surface.
+
+## License
+
+GPL-3.0, inherited from [UxPlay](https://github.com/FDH2/UxPlay). See `LICENSE`.
