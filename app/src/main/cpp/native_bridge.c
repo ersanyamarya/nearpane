@@ -9,11 +9,14 @@
 #include <media/NdkMediaFormat.h>
 #include <pthread.h>
 #include <stdlib.h>
+#include <stdatomic.h>
 #include <string.h>
+#include <time.h>
 
 #include "audio.h"
 #include "dnssd.h"
 #include "logger.h"
+#include "raop_ntp.h"
 #include "raop.h"
 #include "utils.h"
 
@@ -38,6 +41,40 @@ static struct {
     int64_t pts_us;
 } g = { .lock = PTHREAD_MUTEX_INITIALIZER };
 
+/* ---- stats: one log line per second while video flows ---- */
+
+static int64_t now_us(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (int64_t) t.tv_sec * 1000000 + t.tv_nsec / 1000;
+}
+
+static struct {
+    atomic_int frames_in, frames_out, dropped;
+    atomic_int net_ms_sum, net_ms_max, dec_ms_sum, dec_ms_max;
+    atomic_long bytes;
+    int64_t queued_at[64]; /* indexed by pts frame number, for decode latency */
+} st;
+
+static void stat_max(atomic_int *max, int v)
+{
+    int cur = atomic_load(max);
+    while (v > cur && !atomic_compare_exchange_weak(max, &cur, v)) {}
+}
+
+static void stats_log(void)
+{
+    int in = atomic_exchange(&st.frames_out, 0), nin = atomic_exchange(&st.frames_in, 0);
+    int dropped = atomic_exchange(&st.dropped, 0);
+    int net_sum = atomic_exchange(&st.net_ms_sum, 0), net_max = atomic_exchange(&st.net_ms_max, 0);
+    int dec_sum = atomic_exchange(&st.dec_ms_sum, 0), dec_max = atomic_exchange(&st.dec_ms_max, 0);
+    long bytes = atomic_exchange(&st.bytes, 0);
+    if (!nin) return;
+    LOGI("stats: in %d fps, out %d fps, dropped %d, %ld kbit/s, network avg %d max %d ms, decode avg %d max %d ms",
+         nin, in, dropped, bytes * 8 / 1000, net_sum / nin, net_max, in ? dec_sum / in : 0, dec_max);
+}
+
 static void notify_mirroring(int active)
 {
     JNIEnv *env;
@@ -56,9 +93,17 @@ static void *drain_loop(void *arg)
 {
     AMediaCodec *codec = arg;
     AMediaCodecBufferInfo info;
+    int64_t last_log = now_us();
     while (g.draining) {
         ssize_t i = AMediaCodec_dequeueOutputBuffer(codec, &info, 10000);
-        if (i >= 0) AMediaCodec_releaseOutputBuffer(codec, i, true); /* show immediately */
+        if (i >= 0) {
+            int ms = (int) ((now_us() - st.queued_at[(info.presentationTimeUs / 16666) % 64]) / 1000);
+            atomic_fetch_add(&st.frames_out, 1);
+            atomic_fetch_add(&st.dec_ms_sum, ms);
+            stat_max(&st.dec_ms_max, ms);
+            AMediaCodec_releaseOutputBuffer(codec, i, true); /* show immediately */
+        }
+        if (now_us() - last_log >= 1000000) { last_log = now_us(); stats_log(); }
     }
     return NULL;
 }
@@ -105,14 +150,25 @@ static void cb_video_process(void *cls, raop_ntp_t *ntp, video_decode_struct *d)
 {
     (void) cls; (void) ntp;
     if (d->is_h265 || d->data_len <= 0 || d->data[0]) return; /* data[0] != 0: undecryptable */
+    /* capture time on the Mac vs. TV clock: includes encode, Wi-Fi and any clock offset */
+    uint64_t sent = d->ntp_time_remote, now = raop_ntp_get_local_time();
+    if (sent && now > sent) {
+        int net = (int) ((now - sent) / 1000000);
+        atomic_fetch_add(&st.net_ms_sum, net);
+        stat_max(&st.net_ms_max, net);
+    }
+    atomic_fetch_add(&st.frames_in, 1);
+    atomic_fetch_add(&st.bytes, d->data_len);
     pthread_mutex_lock(&g.lock);
     if (g.codec) {
-        ssize_t i = AMediaCodec_dequeueInputBuffer(g.codec, 5000);
+        ssize_t i = AMediaCodec_dequeueInputBuffer(g.codec, 30000);
+        if (i < 0) atomic_fetch_add(&st.dropped, 1);
         if (i >= 0) {
             size_t cap;
             uint8_t *buf = AMediaCodec_getInputBuffer(g.codec, i, &cap);
             if (buf && (size_t) d->data_len <= cap) {
                 memcpy(buf, d->data, d->data_len);
+                st.queued_at[(g.pts_us / 16666 + 1) % 64] = now_us();
                 AMediaCodec_queueInputBuffer(g.codec, i, 0, d->data_len, g.pts_us += 16666, 0);
             } else {
                 AMediaCodec_queueInputBuffer(g.codec, i, 0, 0, 0, 0);
