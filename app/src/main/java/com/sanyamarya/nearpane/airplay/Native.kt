@@ -27,8 +27,18 @@ object Native {
     private val sinkTexture by lazy { SurfaceTexture(false) } // must stay referenced or the surface is released
     private val sink by lazy { Surface(sinkTexture) }
 
+    private var target: Surface? = null
+
     /** Shows video on [surface], or discards it when null. */
-    @JvmStatic fun display(surface: Surface?) = setSurface(surface ?: sink)
+    @JvmStatic fun display(surface: Surface?) {
+        target = surface
+        setSurface(surface ?: sink)
+    }
+
+    /** Discards video only if nothing has been set to show it, so it never overrides the UI's surface. */
+    @JvmStatic fun discardUntilShown() {
+        if (target == null) display(null)
+    }
 
     /** Length-prefixed DNS-SD TXT bytes for the `_airplay._tcp` or `_raop._tcp` service. */
     @JvmStatic external fun txt(airplay: Boolean): ByteArray

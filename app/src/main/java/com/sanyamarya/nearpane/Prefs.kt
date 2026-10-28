@@ -1,13 +1,28 @@
 package com.sanyamarya.nearpane
 
 import android.content.Context
+import android.os.Build
+import android.provider.Settings
+import com.sanyamarya.nearpane.airplay.Receiver
 
 object Prefs {
     private const val BOOT = "start_on_boot"
+    private const val NAME = "device_name"
+    const val MAX_NAME_LENGTH = 32
 
     private fun prefs(context: Context) = context.getSharedPreferences("nearpane", Context.MODE_PRIVATE)
 
     fun startOnBoot(context: Context) = prefs(context).getBoolean(BOOT, true)
 
     fun setStartOnBoot(context: Context, value: Boolean) = prefs(context).edit().putBoolean(BOOT, value).apply()
+
+    /** Saved name, else the system device name (set in TV settings), else the model, else the app name. */
+    fun deviceName(context: Context): String =
+        prefs(context).getString(NAME, null)?.takeIf { it.isNotBlank() }
+            ?: Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() }
+            ?: Build.MODEL.takeIf { it.isNotBlank() }
+            ?: Receiver.NAME
+
+    fun setDeviceName(context: Context, value: String) =
+        prefs(context).edit().putString(NAME, value.trim().take(MAX_NAME_LENGTH)).apply()
 }

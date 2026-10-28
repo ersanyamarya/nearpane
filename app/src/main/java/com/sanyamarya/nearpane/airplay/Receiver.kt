@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import android.util.Log
+import com.sanyamarya.nearpane.Prefs
 import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -11,13 +13,12 @@ import kotlin.random.Random
 
 /** Runs the AirPlay receiver and announces it on the local network. */
 class Receiver(private val context: Context) : Native.Listener {
-    private val name = NAME
+    private val name = Prefs.deviceName(context)
 
     private val nsd = context.getSystemService(NsdManager::class.java)
     private val registrations = mutableListOf<NsdManager.RegistrationListener>()
 
     fun start(): Boolean {
-        Native.display(null)
         val port = Native.start(
             name, hardwareAddress(), File(context.filesDir, "pairing.key").path,
             width = 1920, height = 1080, fps = 60, listener = this,
@@ -47,10 +48,16 @@ class Receiver(private val context: Context) : Native.Listener {
             parseTxt(txt).forEach { (k, v) -> setAttribute(k, v) }
         }
         val listener = object : NsdManager.RegistrationListener {
-            override fun onServiceRegistered(i: NsdServiceInfo) = Unit
-            override fun onRegistrationFailed(i: NsdServiceInfo, code: Int) = Unit
+            override fun onServiceRegistered(i: NsdServiceInfo) {
+                Log.i(TAG, "registered ${i.serviceType} ${i.serviceName}")
+            }
+            override fun onRegistrationFailed(i: NsdServiceInfo, code: Int) {
+                Log.w(TAG, "registration failed ${i.serviceType} ${i.serviceName}: error $code")
+            }
             override fun onServiceUnregistered(i: NsdServiceInfo) = Unit
-            override fun onUnregistrationFailed(i: NsdServiceInfo, code: Int) = Unit
+            override fun onUnregistrationFailed(i: NsdServiceInfo, code: Int) {
+                Log.w(TAG, "unregistration failed ${i.serviceType}: error $code")
+            }
         }
         registrations += listener
         nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
@@ -67,6 +74,7 @@ class Receiver(private val context: Context) : Native.Listener {
 
     companion object {
         const val NAME = "Nearpane"
+        private const val TAG = "Nearpane"
 
         private fun parseTxt(bytes: ByteArray): Map<String, String> {
             val out = LinkedHashMap<String, String>()

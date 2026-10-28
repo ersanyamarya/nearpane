@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import com.sanyamarya.nearpane.MainActivity
+import com.sanyamarya.nearpane.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,13 +37,9 @@ class ReceiverService : Service() {
     override fun onCreate() {
         val channel = NotificationChannel(CHANNEL, "Receiver", NotificationManager.IMPORTANCE_LOW)
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        val notification = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(applicationInfo.icon)
-            .setContentTitle("${Receiver.NAME} is listening")
-            .setOngoing(true)
-            .build()
-        startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
 
+        Native.discardUntilShown()
         receiver = Receiver(this)
         lastIp = Receiver.localIp()
         Session.ip.value = lastIp
@@ -71,7 +68,24 @@ class ReceiverService : Service() {
         Session.running.value = receiver.start()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
+    /** Re-announce under the current device name, e.g. after the user renames it. */
+    private fun restartReceiver() {
+        receiver.stop()
+        receiver = Receiver(this)
+        Session.running.value = receiver.start()
+        getSystemService(NotificationManager::class.java).notify(1, notification())
+    }
+
+    private fun notification() = Notification.Builder(this, CHANNEL)
+        .setSmallIcon(applicationInfo.icon)
+        .setContentTitle("${Prefs.deviceName(this)} is listening")
+        .setOngoing(true)
+        .build()
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_RESTART) restartReceiver()
+        return START_STICKY
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -84,9 +98,14 @@ class ReceiverService : Service() {
 
     companion object {
         private const val CHANNEL = "receiver"
+        private const val ACTION_RESTART = "com.sanyamarya.nearpane.RESTART"
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, ReceiverService::class.java))
+        }
+
+        fun restart(context: Context) {
+            context.startForegroundService(Intent(context, ReceiverService::class.java).setAction(ACTION_RESTART))
         }
     }
 }

@@ -8,11 +8,22 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
@@ -20,17 +31,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.sanyamarya.nearpane.airplay.Native
-import com.sanyamarya.nearpane.airplay.Receiver
 import com.sanyamarya.nearpane.airplay.ReceiverService
 import com.sanyamarya.nearpane.airplay.Session
+import com.sanyamarya.nearpane.ui.NearpaneLogo
+import com.sanyamarya.nearpane.ui.theme.Ink
+import com.sanyamarya.nearpane.ui.theme.Mint
+import com.sanyamarya.nearpane.ui.theme.Muted
 import com.sanyamarya.nearpane.ui.theme.NearpaneTheme
+import com.sanyamarya.nearpane.ui.theme.White
+import com.sanyamarya.nearpane.ui.theme.Yellow
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 class MainActivity : ComponentActivity() {
@@ -47,8 +69,18 @@ class MainActivity : ComponentActivity() {
                 val running by Session.running.collectAsState()
                 val ip by Session.ip.collectAsState()
                 var startOnBoot by remember { mutableStateOf(Prefs.startOnBoot(this)) }
+                var name by remember { mutableStateOf(Prefs.deviceName(this)) }
+                var editingName by remember { mutableStateOf(false) }
+                val nameFocus = remember { FocusRequester() }
 
-                Box(Modifier.fillMaxSize()) {
+                fun saveName() {
+                    Prefs.setDeviceName(this, name)
+                    name = Prefs.deviceName(this)
+                    editingName = false
+                    ReceiverService.restart(this)
+                }
+
+                Box(Modifier.fillMaxSize().background(Ink)) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
                         factory = { context ->
@@ -62,23 +94,87 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                     if (!mirroring) {
+                        val nameColors = ButtonDefaults.colors(
+                            containerColor = Yellow,
+                            contentColor = Ink,
+                            focusedContainerColor = Yellow,
+                            focusedContentColor = Ink,
+                        )
+                        val bootColors = ButtonDefaults.colors(
+                            containerColor = Color.Transparent,
+                            contentColor = White,
+                            focusedContainerColor = Mint,
+                            focusedContentColor = Ink,
+                        )
                         Column(
-                            Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                            Modifier.fillMaxSize().padding(48.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text(
-                                if (running) "Waiting for Mac…" else "Starting…",
-                                style = MaterialTheme.typography.displaySmall,
-                            )
-                            Text("${Receiver.NAME}  ·  ${ip ?: "no network"}", style = MaterialTheme.typography.titleMedium)
-                            Button(
-                                modifier = Modifier.padding(top = 32.dp),
-                                onClick = {
-                                    startOnBoot = !startOnBoot
-                                    Prefs.setStartOnBoot(this@MainActivity, startOnBoot)
-                                },
-                            ) { Text("Start on boot: ${if (startOnBoot) "On" else "Off"}") }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                NearpaneLogo(size = 64.dp)
+                                Spacer(Modifier.width(16.dp))
+                                Text("nearpane", style = MaterialTheme.typography.titleLarge, color = White)
+                                Spacer(Modifier.width(48.dp))
+                                Text(
+                                    "Your Mac, on the big screen",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = Muted,
+                                )
+                            }
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (running) {
+                                    Row {
+                                        Text("Waiting for ", style = MaterialTheme.typography.displayMedium, color = White)
+                                        Text("Mac", style = MaterialTheme.typography.displayMedium, color = Mint)
+                                        Text("…", style = MaterialTheme.typography.displayMedium, color = White)
+                                    }
+                                } else {
+                                    Text("Starting…", style = MaterialTheme.typography.displayMedium, color = White)
+                                }
+                                Text(
+                                    "$name  ·  ${ip ?: "no network"}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Muted,
+                                )
+                            }
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                if (editingName) {
+                                    BasicTextField(
+                                        value = name,
+                                        onValueChange = { name = it.take(Prefs.MAX_NAME_LENGTH) },
+                                        modifier = Modifier
+                                            .border(2.dp, Yellow)
+                                            .padding(16.dp)
+                                            .focusRequester(nameFocus),
+                                        textStyle = MaterialTheme.typography.titleLarge.copy(color = White),
+                                        cursorBrush = SolidColor(Mint),
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                        keyboardActions = KeyboardActions(onDone = { saveName() }),
+                                    )
+                                    LaunchedEffect(Unit) { nameFocus.requestFocus() }
+                                } else {
+                                    Button(colors = nameColors, onClick = { editingName = true }) {
+                                        Text("Name: $name", style = MaterialTheme.typography.labelLarge)
+                                    }
+                                }
+                                Button(
+                                    colors = bootColors,
+                                    onClick = {
+                                        startOnBoot = !startOnBoot
+                                        Prefs.setStartOnBoot(this@MainActivity, startOnBoot)
+                                    },
+                                ) {
+                                    Text(
+                                        "Start on boot: ${if (startOnBoot) "On" else "Off"}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

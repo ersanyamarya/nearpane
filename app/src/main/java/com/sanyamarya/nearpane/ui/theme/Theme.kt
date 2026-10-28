@@ -15,15 +15,25 @@ fun NearpaneTheme(
 ) {
     val colorScheme = if (isInDarkTheme) {
         darkColorScheme(
-            primary = Purple80,
-            secondary = PurpleGrey80,
-            tertiary = Pink80
+            primary = Mint,
+            onPrimary = Ink,
+            secondary = Yellow,
+            onSecondary = Ink,
+            background = Ink,
+            onBackground = White,
+            surface = Ink,
+            onSurface = White,
         )
     } else {
         lightColorScheme(
-            primary = Purple40,
-            secondary = PurpleGrey40,
-            tertiary = Pink40
+            primary = Mint,
+            onPrimary = Ink,
+            secondary = Yellow,
+            onSecondary = Ink,
+            background = White,
+            onBackground = Ink,
+            surface = White,
+            onSurface = Ink,
         )
     }
     MaterialTheme(
