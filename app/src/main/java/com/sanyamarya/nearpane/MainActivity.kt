@@ -1,5 +1,6 @@
 package com.sanyamarya.nearpane
 
+import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
 import android.view.SurfaceHolder
@@ -7,22 +8,27 @@ import android.view.SurfaceView
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,15 +37,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -61,11 +69,19 @@ class MainActivity : ComponentActivity() {
         setTheme(R.style.Theme_Nearpane)
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         ReceiverService.start(this)
 
         setContent {
             NearpaneTheme {
                 val mirroring by Session.mirroring.collectAsState()
+                LaunchedEffect(mirroring) {
+                    this@MainActivity.requestedOrientation = if (mirroring) {
+                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    } else {
+                        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    }
+                }
                 val running by Session.running.collectAsState()
                 val ip by Session.ip.collectAsState()
                 var startOnBoot by remember { mutableStateOf(Prefs.startOnBoot(this)) }
@@ -94,54 +110,10 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                     if (!mirroring) {
-                        val nameColors = ButtonDefaults.colors(
-                            containerColor = Yellow,
-                            contentColor = Ink,
-                            focusedContainerColor = Yellow,
-                            focusedContentColor = Ink,
-                        )
-                        val bootColors = ButtonDefaults.colors(
-                            containerColor = Color.Transparent,
-                            contentColor = White,
-                            focusedContainerColor = Mint,
-                            focusedContentColor = Ink,
-                        )
-                        Column(
-                            Modifier.fillMaxSize().padding(48.dp),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                NearpaneLogo(size = 64.dp)
-                                Spacer(Modifier.width(16.dp))
-                                Text("nearpane", style = MaterialTheme.typography.titleLarge, color = White)
-                                Spacer(Modifier.width(48.dp))
-                                Text(
-                                    "Your Mac, on the big screen",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = Muted,
-                                )
-                            }
-                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                if (running) {
-                                    Row {
-                                        Text("Waiting for ", style = MaterialTheme.typography.displayMedium, color = White)
-                                        Text("Mac", style = MaterialTheme.typography.displayMedium, color = Mint)
-                                        Text("…", style = MaterialTheme.typography.displayMedium, color = White)
-                                    }
-                                } else {
-                                    Text("Starting…", style = MaterialTheme.typography.displayMedium, color = White)
-                                }
-                                Text(
-                                    "$name  ·  ${ip ?: "no network"}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Muted,
-                                )
-                            }
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val compact = maxWidth < 600.dp
+                            val bigStyle = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displayMedium
+                            val controls: @Composable () -> Unit = {
                                 if (editingName) {
                                     BasicTextField(
                                         value = name,
@@ -158,21 +130,73 @@ class MainActivity : ComponentActivity() {
                                     )
                                     LaunchedEffect(Unit) { nameFocus.requestFocus() }
                                 } else {
-                                    Button(colors = nameColors, onClick = { editingName = true }) {
-                                        Text("Name: $name", style = MaterialTheme.typography.labelLarge)
-                                    }
+                                    ControlButton(
+                                        text = "Name: $name",
+                                        onClick = { editingName = true },
+                                        containerColor = Yellow,
+                                        contentColor = Ink,
+                                        focusedContainerColor = Yellow,
+                                        focusedContentColor = Ink,
+                                    )
                                 }
-                                Button(
-                                    colors = bootColors,
+                                ControlButton(
+                                    text = "Start on boot: ${if (startOnBoot) "On" else "Off"}",
                                     onClick = {
                                         startOnBoot = !startOnBoot
                                         Prefs.setStartOnBoot(this@MainActivity, startOnBoot)
                                     },
-                                ) {
+                                    containerColor = Color.Transparent,
+                                    contentColor = White,
+                                    focusedContainerColor = Mint,
+                                    focusedContentColor = Ink,
+                                )
+                            }
+                            Column(
+                                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(if (compact) 24.dp else 48.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    NearpaneLogo(size = 64.dp)
+                                    Spacer(Modifier.width(16.dp))
+                                    Text("nearpane", style = MaterialTheme.typography.titleLarge, color = White)
+                                    if (!compact) {
+                                        Spacer(Modifier.width(48.dp))
+                                        Text(
+                                            "Your Mac, on any Android screen",
+                                            Modifier.weight(1f),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = Muted,
+                                        )
+                                    }
+                                }
+                                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    if (running) {
+                                        Row {
+                                            Text("Waiting for ", style = bigStyle, color = White)
+                                            Text("Mac", style = bigStyle, color = Mint)
+                                            Text("…", style = bigStyle, color = White)
+                                        }
+                                    } else {
+                                        Text("Starting…", style = bigStyle, color = White)
+                                    }
                                     Text(
-                                        "Start on boot: ${if (startOnBoot) "On" else "Off"}",
-                                        style = MaterialTheme.typography.labelLarge,
+                                        "$name  ·  ${ip ?: "no network"}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Muted,
                                     )
+                                }
+                                if (compact) {
+                                    Column(
+                                        Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) { controls() }
+                                } else {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.Bottom,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) { controls() }
                                 }
                             }
                         }
@@ -190,5 +214,35 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         Session.visible = false
         super.onStop()
+    }
+}
+
+/**
+ * A pill button that responds to both touch and D-pad. The TV Material Button ignored
+ * touch on the phone, so this uses a plain clickable and draws the focus state itself.
+ */
+@Composable
+private fun ControlButton(
+    text: String,
+    onClick: () -> Unit,
+    containerColor: Color,
+    contentColor: Color,
+    focusedContainerColor: Color,
+    focusedContentColor: Color,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        Modifier
+            .onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(50))
+            .background(if (focused) focusedContainerColor else containerColor)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 32.dp, vertical = 16.dp),
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (focused) focusedContentColor else contentColor,
+        )
     }
 }
