@@ -48,16 +48,12 @@ class Receiver(private val context: Context) : Native.Listener {
             parseTxt(txt).forEach { (k, v) -> setAttribute(k, v) }
         }
         val listener = object : NsdManager.RegistrationListener {
-            override fun onServiceRegistered(i: NsdServiceInfo) {
-                Log.i(TAG, "registered ${i.serviceType} ${i.serviceName}")
-            }
+            override fun onServiceRegistered(i: NsdServiceInfo) = Unit
             override fun onRegistrationFailed(i: NsdServiceInfo, code: Int) {
                 Log.w(TAG, "registration failed ${i.serviceType} ${i.serviceName}: error $code")
             }
             override fun onServiceUnregistered(i: NsdServiceInfo) = Unit
-            override fun onUnregistrationFailed(i: NsdServiceInfo, code: Int) {
-                Log.w(TAG, "unregistration failed ${i.serviceType}: error $code")
-            }
+            override fun onUnregistrationFailed(i: NsdServiceInfo, code: Int) = Unit
         }
         registrations += listener
         nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
