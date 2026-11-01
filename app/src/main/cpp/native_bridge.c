@@ -75,7 +75,7 @@ static void stats_log(void)
          nin, in, dropped, bytes * 8 / 1000, net_sum / nin, net_max, in ? dec_sum / in : 0, dec_max);
 }
 
-static void notify_mirroring(int active)
+static void notify_mirroring(int active, int width, int height)
 {
     JNIEnv *env;
     int attached = 0;
@@ -83,7 +83,7 @@ static void notify_mirroring(int active)
         (*g.vm)->AttachCurrentThread(g.vm, &env, NULL);
         attached = 1;
     }
-    (*env)->CallVoidMethod(env, g.listener, g.on_mirroring, (jboolean) active);
+    (*env)->CallVoidMethod(env, g.listener, g.on_mirroring, (jboolean) active, (jint) width, (jint) height);
     if (attached) (*g.vm)->DetachCurrentThread(g.vm);
 }
 
@@ -189,7 +189,7 @@ static int cb_set_codec_and_size(void *cls, video_codec_t codec, unsigned short 
     g.height = h;
     decoder_start();
     pthread_mutex_unlock(&g.lock);
-    notify_mirroring(1);
+    notify_mirroring(1, w, h);
     return 0;
 }
 
@@ -200,7 +200,7 @@ static void end_mirroring(void)
     audio_stop();
     g.width = g.height = 0;
     pthread_mutex_unlock(&g.lock);
-    notify_mirroring(0);
+    notify_mirroring(0, 0, 0);
 }
 
 static void cb_video_reset(void *cls, reset_type_t type) { (void) cls; (void) type; end_mirroring(); }
@@ -248,7 +248,7 @@ Java_com_sanyamarya_nearpane_airplay_Native_start(JNIEnv *env, jclass cls, jstri
 {
     (*env)->GetJavaVM(env, &g.vm);
     g.listener = (*env)->NewGlobalRef(env, listener);
-    g.on_mirroring = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, listener), "onMirroring", "(Z)V");
+    g.on_mirroring = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, listener), "onMirroring", "(ZII)V");
 
     char hw[6], device_id[18];
     (*env)->GetByteArrayRegion(env, jhw, 0, 6, (jbyte *) hw);

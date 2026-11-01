@@ -16,7 +16,7 @@ object Prefs {
 
     fun setStartOnBoot(context: Context, value: Boolean) = prefs(context).edit().putBoolean(BOOT, value).apply()
 
-    /** Saved name, else the system device name (set in TV settings), else the model, else the app name. */
+    /** Saved name, else the system device name (set in system settings), else the model, else the app name. */
     fun deviceName(context: Context): String =
         prefs(context).getString(NAME, null)?.takeIf { it.isNotBlank() }
             ?: Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() }

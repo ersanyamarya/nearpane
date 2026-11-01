@@ -64,7 +64,7 @@ const storeJobs: Job[] = [
     file: 'feature-graphic-1024x500.png', width: 1024, height: 500,
     body: `<div style="width:1024px;height:500px;background:${BRAND.ink};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px">
       <div style="display:flex;align-items:center;gap:32px"><div style="width:150px;height:150px">${mark(inner)}</div>${wordmark(96)}</div>
-      <div style="font-family:${BRAND.fontMono};font-size:28px;color:${BRAND.mint}">Your Mac, on the big screen</div></div>`,
+      <div style="font-family:${BRAND.fontMono};font-size:28px;color:${BRAND.mint}">Your Mac, on any Android screen</div></div>`,
   },
 ];
 

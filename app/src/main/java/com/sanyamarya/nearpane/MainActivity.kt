@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -96,9 +97,14 @@ class MainActivity : ComponentActivity() {
                     ReceiverService.restart(this)
                 }
 
-                Box(Modifier.fillMaxSize().background(Ink)) {
+                val videoSize by Session.videoSize.collectAsState()
+                Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
                     AndroidView(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = if (videoSize.first > 0 && videoSize.second > 0) {
+                            Modifier.aspectRatio(videoSize.first.toFloat() / videoSize.second)
+                        } else {
+                            Modifier.fillMaxSize()
+                        },
                         factory = { context ->
                             SurfaceView(context).apply {
                                 holder.addCallback(object : SurfaceHolder.Callback {

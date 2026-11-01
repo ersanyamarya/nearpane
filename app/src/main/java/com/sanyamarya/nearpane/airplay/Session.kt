@@ -6,6 +6,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 object Session {
     val running = MutableStateFlow(false)
     val mirroring = MutableStateFlow(false)
+
+    /** Size of the mirrored video in pixels; (0, 0) when not mirroring. */
+    val videoSize = MutableStateFlow(0 to 0)
     val ip = MutableStateFlow<String?>(null)
 
     /** True while MainActivity is on screen. */

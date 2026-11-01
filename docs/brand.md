@@ -1,12 +1,12 @@
 # Nearpane Brand
 
-Nearpane turns an Android TV into a wireless display for your Mac. The brand should feel bold, friendly, and immediate: it is the screen that shows up when you need it.
+Nearpane turns an Android phone, tablet, or TV into a wireless display for your Mac. The brand should feel bold, friendly, and immediate: it is the screen that shows up when you need it.
 
 ## Name and tagline
 
 - **Name:** Nearpane (written lowercase as `nearpane` in the wordmark, capitalized in running text)
-- **Tagline:** Your Mac, on the big screen
-- **One-line description:** A wireless AirPlay receiver for Android TV.
+- **Tagline:** Your Mac, on any Android screen
+- **One-line description:** A wireless AirPlay receiver for Android phones, tablets, and TV.
 
 ## Logo
 
@@ -61,10 +61,10 @@ The monospace choice signals a technical, precise product. Keep headings short a
 - **Friendly:** plain words, a little warmth, never cute.
 
 Examples:
-- Good: "Mirror your Mac to any Android TV on the same Wi-Fi."
+- Good: "Mirror your Mac to any Android phone, tablet, or TV on the same Wi-Fi."
 - Avoid: "Oops! Something went wrong with your awesome connection."
 
-## Android TV app
+## Android app
 
 - The launcher icon uses the mark on an ink background, or on mint, with the mark centered and at least 25% clear space around it.
 - The TV banner pairs the mark with the wordmark on ink, with the tagline in muted text below.

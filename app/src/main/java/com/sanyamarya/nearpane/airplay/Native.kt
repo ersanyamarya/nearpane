@@ -6,8 +6,8 @@ import android.view.Surface
 /** JNI surface of libnearpane.so (see cpp/native_bridge.c). */
 object Native {
     interface Listener {
-        /** Called from a native thread when the Mac starts or stops sending video. */
-        fun onMirroring(active: Boolean)
+        /** Called from a native thread when the Mac starts or stops sending video; (width, height) is 0 when stopped. */
+        fun onMirroring(active: Boolean, width: Int, height: Int)
     }
 
     init {

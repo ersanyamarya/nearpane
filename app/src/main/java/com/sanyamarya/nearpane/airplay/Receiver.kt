@@ -36,7 +36,8 @@ class Receiver(private val context: Context) : Native.Listener {
         Session.mirroring.value = false
     }
 
-    override fun onMirroring(active: Boolean) {
+    override fun onMirroring(active: Boolean, width: Int, height: Int) {
+        Session.videoSize.value = width to height
         Session.mirroring.value = active
     }
 

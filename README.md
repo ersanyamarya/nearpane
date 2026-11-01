@@ -1,6 +1,6 @@
 # Nearpane
 
-Use your Android TV / Chromecast with Google TV as a wireless display for a Mac. It shows up in
+Turn any Android phone, tablet, or TV (including Chromecast with Google TV) into a wireless display for a Mac. It shows up in
 macOS Screen Mirroring and Displays → "+" as "Nearpane". No ads, no tracking, no network traffic
 other than the receiver protocol. Works with AirPlay.
 
@@ -10,7 +10,7 @@ Status: discovery, extended desktop and audio (AAC) work. ALAC (lossless) is not
 
 ```bash
 scripts/setup-deps.sh        # once: fetches UxPlay + libplist, builds OpenSSL (needs the Android NDK)
-./gradlew installDebug       # with the TV connected over adb
+./gradlew installDebug       # with the device connected over adb
 ```
 
 Requires NDK 28.2 and CMake 3.22.1 from the Android SDK. minSdk is 29.
@@ -26,7 +26,7 @@ Requires NDK 28.2 and CMake 3.22.1 from the Android SDK. minSdk is 29.
 
 GPL-3.0, inherited from [UxPlay](https://github.com/FDH2/UxPlay). See `LICENSE`.
 
-## Setup on the TV
+## Setup on the device
 
 The receiver runs as a foreground service and, with "Start on boot" on, starts after a reboot.
 To let it bring the picture to the front when the Mac connects, grant the overlay permission once:
