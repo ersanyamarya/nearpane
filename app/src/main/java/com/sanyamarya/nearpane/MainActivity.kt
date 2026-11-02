@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
@@ -125,14 +126,19 @@ class MainActivity : ComponentActivity() {
                                         value = name,
                                         onValueChange = { name = it.take(Prefs.MAX_NAME_LENGTH) },
                                         modifier = Modifier
+                                            .width(480.dp)
+                                            .height(72.dp)
                                             .border(2.dp, Yellow)
-                                            .padding(16.dp)
+                                            .padding(horizontal = 24.dp)
                                             .focusRequester(nameFocus),
                                         textStyle = MaterialTheme.typography.titleLarge.copy(color = White),
                                         cursorBrush = SolidColor(Mint),
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                         keyboardActions = KeyboardActions(onDone = { saveName() }),
+                                        decorationBox = { inner ->
+                                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) { inner() }
+                                        },
                                     )
                                     LaunchedEffect(Unit) { nameFocus.requestFocus() }
                                 } else {
