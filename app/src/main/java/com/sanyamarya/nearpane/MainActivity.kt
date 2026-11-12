@@ -151,7 +151,7 @@ class MainActivity : ComponentActivity() {
                                         focusedContentColor = Ink,
                                     )
                                 }
-                                ControlButton(
+                                if (!editingName) ControlButton(
                                     text = "Start on boot: ${if (startOnBoot) "On" else "Off"}",
                                     onClick = {
                                         startOnBoot = !startOnBoot
