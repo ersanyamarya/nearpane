@@ -11,18 +11,18 @@
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaFormat.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <string.h>
 
 #include "audio.h"
+#include "ring.h"
 
 #define TAG "Nearpane"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 
-#define RATE 44100
-#define CHANNELS 2
-#define RING_FRAMES (RATE * 3 / 10)   /* 300 ms: upper bound on latency */
-#define PRIME_FRAMES (RATE * 8 / 100) /* 80 ms: cushion built before playback (and again after an underrun) */
+#define RATE RING_RATE
+#define CHANNELS RING_CHANNELS
 
 /* MPEG-4 AudioSpecificConfig, 44.1 kHz stereo */
 static const uint8_t ELD_CONFIG[] = { 0xf8, 0xe8, 0x50, 0x00 };
@@ -32,12 +32,10 @@ static struct {
     pthread_mutex_t lock;
     AMediaCodec *codec;
     AAudioStream *stream;
-    float gain;
+    _Atomic float gain; /* written by the volume callback, read by the decode path */
     /* playout ring, shared between the RAOP thread and the AAudio callback */
     pthread_mutex_t ring_lock;
-    int16_t ring[RING_FRAMES * CHANNELS];
-    size_t head, count; /* in frames */
-    int primed;
+    ring_t ring;
 } a = { .lock = PTHREAD_MUTEX_INITIALIZER, .ring_lock = PTHREAD_MUTEX_INITIALIZER, .gain = 1.0f };
 
 static void close_locked(void)
@@ -46,41 +44,13 @@ static void close_locked(void)
     if (a.stream) { AAudioStream_close(a.stream); a.stream = NULL; }
 }
 
-static void ring_push(const int16_t *pcm, size_t frames)
-{
-    pthread_mutex_lock(&a.ring_lock);
-    size_t room = RING_FRAMES - a.count;
-    if (frames > room) frames = room;
-    for (size_t f = 0; f < frames; f++) {
-        size_t w = (a.head + a.count + f) % RING_FRAMES;
-        a.ring[w * CHANNELS] = pcm[f * CHANNELS];
-        a.ring[w * CHANNELS + 1] = pcm[f * CHANNELS + 1];
-    }
-    a.count += frames;
-    pthread_mutex_unlock(&a.ring_lock);
-}
-
 /* Runs on the AAudio thread: never blocks, plays silence until the cushion is built. */
 static aaudio_data_callback_result_t on_audio(AAudioStream *s, void *user, void *audio, int32_t numFrames)
 {
     (void) s; (void) user;
-    int16_t *out = audio;
-    size_t n = 0;
     pthread_mutex_lock(&a.ring_lock);
-    if (!a.primed && a.count >= PRIME_FRAMES) a.primed = 1;
-    if (a.primed) {
-        n = a.count < (size_t) numFrames ? a.count : (size_t) numFrames;
-        for (size_t f = 0; f < n; f++) {
-            size_t r = (a.head + f) % RING_FRAMES;
-            out[f * CHANNELS] = a.ring[r * CHANNELS];
-            out[f * CHANNELS + 1] = a.ring[r * CHANNELS + 1];
-        }
-        a.head = (a.head + n) % RING_FRAMES;
-        a.count -= n;
-        if (a.count == 0) a.primed = 0; /* ran dry: rebuild the cushion before resuming */
-    }
+    ring_pop(&a.ring, audio, (size_t) numFrames);
     pthread_mutex_unlock(&a.ring_lock);
-    memset(out + n * CHANNELS, 0, ((size_t) numFrames - n) * CHANNELS * sizeof(int16_t));
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 
@@ -100,8 +70,7 @@ static int open_stream(void)
     AAudioStream_setBufferSizeInFrames(a.stream, 4 * AAudioStream_getFramesPerBurst(a.stream));
 
     pthread_mutex_lock(&a.ring_lock);
-    a.head = a.count = 0;
-    a.primed = 0;
+    ring_reset(&a.ring);
     pthread_mutex_unlock(&a.ring_lock);
     return AAudioStream_requestStart(a.stream) == AAUDIO_OK ? 0 : -1;
 }
@@ -152,14 +121,17 @@ void audio_decode(const uint8_t *data, int len)
 
     AMediaCodecBufferInfo info;
     ssize_t o;
+    float gain = atomic_load(&a.gain);
     while ((o = AMediaCodec_dequeueOutputBuffer(a.codec, &info, 0)) >= 0) {
         size_t cap;
         int16_t *pcm = (int16_t *) (AMediaCodec_getOutputBuffer(a.codec, o, &cap) + info.offset);
         int samples = info.size / 2;
-        if (a.gain != 1.0f) {
-            for (int s = 0; s < samples; s++) pcm[s] = (int16_t) (pcm[s] * a.gain);
+        if (gain != 1.0f) {
+            for (int s = 0; s < samples; s++) pcm[s] = (int16_t) (pcm[s] * gain);
         }
-        ring_push(pcm, samples / CHANNELS);
+        pthread_mutex_lock(&a.ring_lock);
+        ring_push(&a.ring, pcm, samples / CHANNELS);
+        pthread_mutex_unlock(&a.ring_lock);
         AMediaCodec_releaseOutputBuffer(a.codec, o, false);
     }
 out:
@@ -171,6 +143,10 @@ void audio_flush(void)
     pthread_mutex_lock(&a.lock);
     if (a.codec) AMediaCodec_flush(a.codec);
     pthread_mutex_unlock(&a.lock);
+    /* drop audio queued before the flush (seek, pause) so it never plays late */
+    pthread_mutex_lock(&a.ring_lock);
+    ring_reset(&a.ring);
+    pthread_mutex_unlock(&a.ring_lock);
 }
 
 void audio_stop(void)
@@ -182,5 +158,5 @@ void audio_stop(void)
 
 void audio_set_volume_db(float db)
 {
-    a.gain = db <= -144.0f ? 0.0f : powf(10.0f, db / 20.0f);
+    atomic_store(&a.gain, db <= -144.0f ? 0.0f : powf(10.0f, db / 20.0f));
 }

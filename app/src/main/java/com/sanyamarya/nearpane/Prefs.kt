@@ -16,13 +16,16 @@ object Prefs {
 
     fun setStartOnBoot(context: Context, value: Boolean) = prefs(context).edit().putBoolean(BOOT, value).apply()
 
+    /** Trimmed and length-limited name, or null when nothing usable is left. */
+    internal fun cleanName(raw: String?): String? = raw?.trim()?.take(MAX_NAME_LENGTH)?.trimEnd()?.takeIf { it.isNotBlank() }
+
     /** Saved name, else the system device name (set in system settings), else the model, else the app name. */
     fun deviceName(context: Context): String =
-        prefs(context).getString(NAME, null)?.takeIf { it.isNotBlank() }
+        cleanName(prefs(context).getString(NAME, null))
             ?: Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() }
             ?: Build.MODEL.takeIf { it.isNotBlank() }
             ?: Receiver.NAME
 
     fun setDeviceName(context: Context, value: String) =
-        prefs(context).edit().putString(NAME, value.trim().take(MAX_NAME_LENGTH)).apply()
+        prefs(context).edit().putString(NAME, cleanName(value) ?: "").apply()
 }

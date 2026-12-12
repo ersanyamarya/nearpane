@@ -43,7 +43,7 @@ class ReceiverService : Service() {
         receiver = Receiver(this)
         lastIp = Receiver.localIp()
         Session.ip.value = lastIp
-        Session.running.value = receiver.start()
+        startReceiver()
 
         // Bring the video to the front when the Mac connects while the UI is hidden.
         scope.launch {
@@ -58,6 +58,12 @@ class ReceiverService : Service() {
         connectivity.registerDefaultNetworkCallback(networkCallback)
     }
 
+    private fun startReceiver() {
+        val ok = receiver.start()
+        Session.running.value = ok
+        Session.startError.value = if (ok) null else "start failed"
+    }
+
     /** Re-announce on the new address after Wi-Fi drops and returns. */
     private fun onNetworkChanged() {
         val ip = Receiver.localIp()
@@ -65,14 +71,14 @@ class ReceiverService : Service() {
         if (ip == null || ip == lastIp && Session.running.value) return
         lastIp = ip
         receiver.stop()
-        Session.running.value = receiver.start()
+        startReceiver()
     }
 
     /** Re-announce under the current device name, e.g. after the user renames it. */
     private fun restartReceiver() {
         receiver.stop()
         receiver = Receiver(this)
-        Session.running.value = receiver.start()
+        startReceiver()
         getSystemService(NotificationManager::class.java).notify(1, notification())
     }
 
@@ -94,6 +100,7 @@ class ReceiverService : Service() {
         connectivity.unregisterNetworkCallback(networkCallback)
         receiver.stop()
         Session.running.value = false
+        Session.startError.value = null
     }
 
     companion object {

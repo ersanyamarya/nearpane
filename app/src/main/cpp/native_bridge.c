@@ -241,11 +241,23 @@ static void log_cb(void *cls, int level, const char *msg)
 
 static raop_callbacks_t callbacks;
 
+/* Frees everything start created. Safe to call at any point and more than once. */
+static void teardown(JNIEnv *env)
+{
+    if (g.raop) { raop_destroy(g.raop); g.raop = NULL; }
+    if (g.dnssd) { dnssd_destroy(g.dnssd); g.dnssd = NULL; }
+    pthread_mutex_lock(&g.lock);
+    decoder_stop();
+    pthread_mutex_unlock(&g.lock);
+    if (g.listener) { (*env)->DeleteGlobalRef(env, g.listener); g.listener = NULL; }
+}
+
 JNIEXPORT jint JNICALL
 Java_com_sanyamarya_nearpane_airplay_Native_start(JNIEnv *env, jclass cls, jstring jname, jbyteArray jhw,
                                                   jstring jkeyfile, jint width, jint height, jint fps,
                                                   jobject listener)
 {
+    teardown(env); /* a previous start that failed or was never stopped must not leak */
     (*env)->GetJavaVM(env, &g.vm);
     g.listener = (*env)->NewGlobalRef(env, listener);
     g.on_mirroring = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, listener), "onMirroring", "(ZII)V");
@@ -282,7 +294,7 @@ Java_com_sanyamarya_nearpane_airplay_Native_start(JNIEnv *env, jclass cls, jstri
     unsigned short tcp[3] = {0, 0, 0}, udp[3] = {0, 0, 0}, port = 0;
 
     g.raop = raop_init(&callbacks);
-    if (!g.raop) goto out;
+    if (!g.raop) { LOGE("raop_init failed"); goto out; }
     raop_set_log_callback(g.raop, log_cb, NULL);
     raop_set_log_level(g.raop, LOGGER_INFO);
     if (raop_init2(g.raop, 1, device_id, keyfile)) { LOGE("raop_init2 failed"); goto out; }
@@ -315,18 +327,14 @@ Java_com_sanyamarya_nearpane_airplay_Native_start(JNIEnv *env, jclass cls, jstri
 out:
     (*env)->ReleaseStringUTFChars(env, jname, name);
     (*env)->ReleaseStringUTFChars(env, jkeyfile, keyfile);
+    if (result < 0) teardown(env); /* leaves nothing bound, so the caller can simply retry */
     return result;
 }
 
 JNIEXPORT void JNICALL
 Java_com_sanyamarya_nearpane_airplay_Native_stop(JNIEnv *env, jclass cls)
 {
-    if (g.raop) { raop_destroy(g.raop); g.raop = NULL; }
-    if (g.dnssd) { dnssd_destroy(g.dnssd); g.dnssd = NULL; }
-    pthread_mutex_lock(&g.lock);
-    decoder_stop();
-    pthread_mutex_unlock(&g.lock);
-    if (g.listener) { (*env)->DeleteGlobalRef(env, g.listener); g.listener = NULL; }
+    teardown(env);
 }
 
 JNIEXPORT void JNICALL

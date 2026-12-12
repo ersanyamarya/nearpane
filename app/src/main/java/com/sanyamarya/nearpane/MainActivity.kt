@@ -7,6 +7,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -59,7 +61,7 @@ import com.sanyamarya.nearpane.airplay.Session
 import com.sanyamarya.nearpane.ui.NearpaneLogo
 import com.sanyamarya.nearpane.ui.theme.Ink
 import com.sanyamarya.nearpane.ui.theme.Mint
-import com.sanyamarya.nearpane.ui.theme.Muted
+import com.sanyamarya.nearpane.ui.theme.MutedOnDark
 import com.sanyamarya.nearpane.ui.theme.NearpaneTheme
 import com.sanyamarya.nearpane.ui.theme.White
 import com.sanyamarya.nearpane.ui.theme.Yellow
@@ -90,6 +92,18 @@ class MainActivity : ComponentActivity() {
                 var name by remember { mutableStateOf(Prefs.deviceName(this)) }
                 var editingName by remember { mutableStateOf(false) }
                 val nameFocus = remember { FocusRequester() }
+                val primaryFocus = remember { FocusRequester() }
+                val startError by Session.startError.collectAsState()
+
+                // Back drops an unfinished edit instead of leaving the app.
+                BackHandler(enabled = editingName) {
+                    name = Prefs.deviceName(this@MainActivity)
+                    editingName = false
+                }
+                // D-pad users land on the main control, and return to it after an edit.
+                LaunchedEffect(editingName, mirroring) {
+                    if (!editingName && !mirroring) runCatching { primaryFocus.requestFocus() }
+                }
 
                 fun saveName() {
                     Prefs.setDeviceName(this, name)
@@ -144,6 +158,7 @@ class MainActivity : ComponentActivity() {
                                 } else {
                                     ControlButton(
                                         text = "Name: $name",
+                                        modifier = Modifier.focusRequester(primaryFocus),
                                         onClick = { editingName = true },
                                         containerColor = Yellow,
                                         contentColor = Ink,
@@ -177,7 +192,7 @@ class MainActivity : ComponentActivity() {
                                             "Your Mac, on any Android screen",
                                             Modifier.weight(1f),
                                             style = MaterialTheme.typography.bodyLarge,
-                                            color = Muted,
+                                            color = MutedOnDark,
                                         )
                                     }
                                 }
@@ -188,13 +203,24 @@ class MainActivity : ComponentActivity() {
                                             Text("Mac", style = bigStyle, color = Mint)
                                             Text("…", style = bigStyle, color = White)
                                         }
+                                    } else if (startError != null) {
+                                        Text("Couldn't start the receiver", style = bigStyle, color = White)
+                                        Spacer(Modifier.height(16.dp))
+                                        ControlButton(
+                                            text = "Retry",
+                                            onClick = { ReceiverService.restart(this@MainActivity) },
+                                            containerColor = Mint,
+                                            contentColor = Ink,
+                                            focusedContainerColor = Mint,
+                                            focusedContentColor = Ink,
+                                        )
                                     } else {
                                         Text("Starting…", style = bigStyle, color = White)
                                     }
                                     Text(
                                         "$name  ·  ${ip ?: "no network"}",
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = Muted,
+                                        color = MutedOnDark,
                                     )
                                 }
                                 if (compact) {
@@ -237,17 +263,23 @@ class MainActivity : ComponentActivity() {
 private fun ControlButton(
     text: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     containerColor: Color,
     contentColor: Color,
     focusedContainerColor: Color,
     focusedContentColor: Color,
 ) {
     var focused by remember { mutableStateOf(false) }
+    // Focus is always visible from across the room: a white ring and a slight scale-up,
+    // on top of the colour change. The scale is static, so it needs no reduced-motion handling.
+    val shape = RoundedCornerShape(50)
     Box(
-        Modifier
+        modifier
+            .graphicsLayer { scaleX = if (focused) 1.05f else 1f; scaleY = scaleX }
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(50))
+            .clip(shape)
             .background(if (focused) focusedContainerColor else containerColor)
+            .border(3.dp, if (focused) White else Color.Transparent, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 32.dp, vertical = 16.dp),
     ) {

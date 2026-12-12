@@ -11,6 +11,9 @@ object Session {
     val videoSize = MutableStateFlow(0 to 0)
     val ip = MutableStateFlow<String?>(null)
 
+    /** Why the receiver could not start, or null when it is fine. */
+    val startError = MutableStateFlow<String?>(null)
+
     /** True while MainActivity is on screen. */
     @Volatile var visible = false
 }

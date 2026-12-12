@@ -23,7 +23,11 @@ class Receiver(private val context: Context) : Native.Listener {
             name, hardwareAddress(), File(context.filesDir, "pairing.key").path,
             width = 1920, height = 1080, fps = 60, listener = this,
         )
-        if (port < 0) return false
+        if (port < 0) {
+            Log.w(TAG, "native start failed ($port)")
+            Native.stop() // frees whatever was half-created, so a retry starts clean
+            return false
+        }
         register("_raop._tcp", Native.serviceName(), port, Native.txt(airplay = false))
         register("_airplay._tcp", name, port, Native.txt(airplay = true))
         return true
@@ -73,7 +77,7 @@ class Receiver(private val context: Context) : Native.Listener {
         const val NAME = "Nearpane"
         private const val TAG = "Nearpane"
 
-        private fun parseTxt(bytes: ByteArray): Map<String, String> {
+        internal fun parseTxt(bytes: ByteArray): Map<String, String> {
             val out = LinkedHashMap<String, String>()
             var i = 0
             while (i < bytes.size) {

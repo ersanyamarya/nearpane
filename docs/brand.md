@@ -42,7 +42,8 @@ Don't:
 | Accent | Yellow | `#FFD60A` | Back screen, calls to action, focus accents |
 | Ink | Ink | `#111111` | Outlines, body text, dark surfaces |
 | Base | White | `#FFFFFF` | Light backgrounds and text on ink |
-| Support | Muted | `#5E5E5E` | Secondary text and captions |
+| Support | Muted | `#5E5E5E` | Secondary text and captions on White only (it is 2.9:1 on Ink) |
+| Support on dark | Muted on dark | `#A8A8A8` | Secondary text on Ink; 7.9:1 against `#111111` (AA needs 4.5:1) |
 
 Use mint and yellow together sparingly. Give each screen one job, and keep ink for text and outlines.
 
