@@ -4,7 +4,9 @@ Turn any Android phone, tablet, or TV (including Chromecast with Google TV) into
 macOS Screen Mirroring and Displays → "+" as "Nearpane". No ads, no tracking, no network traffic
 other than the receiver protocol. Works with AirPlay.
 
-Status: discovery, extended desktop and audio (AAC) work. ALAC (lossless) is not supported.
+Status: discovery, extended desktop, and AAC audio work, with video and audio kept in sync on one clock. The receiver
+advertises up to 1080p (H.264). 4K and HEVC need an on-device check first (see `docs/decisions/hevc.md`). ALAC
+(lossless) is not supported. A Fit/Fill video option and a "Lowest latency" mode are in Settings.
 
 ## Build
 
@@ -13,7 +15,10 @@ scripts/setup-deps.sh        # once: fetches UxPlay + libplist, builds OpenSSL (
 ./gradlew installDebug       # with the device connected over adb
 ```
 
-Requires NDK 28.2 and CMake 3.22.1 from the Android SDK. minSdk is 29.
+Requires the NDK version in `gradle.properties` (`nearpane.ndkVersion`) and CMake 3.22.1 from the Android SDK. minSdk is 29.
+
+Checks: `./gradlew assembleDebug lint test && scripts/host-tests.sh`. Release builds use R8; the JNI keep rules are in
+`app/proguard-rules.pro`. A release build needs `keystore.properties` (never committed); debug builds do not.
 
 ## How it works
 

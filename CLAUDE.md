@@ -20,7 +20,10 @@ Nearpane is an Android TV app (Kotlin + Compose for TV + NDK C) that acts as a w
 - `app/src/main/cpp/` — UxPlay core (fetched into `third_party/` by `scripts/setup-deps.sh`, gitignored, pinned commits) + our `dnssd_android.c` (TXT records only) and `native_bridge.c` (JNI + MediaCodec decoder with its own drain thread).
 - mDNS is registered from Kotlin (`airplay/Receiver.kt`, NsdManager) using the TXT bytes native builds. `raop_set_dnssd` must run before the TXT records are built (it sets the public key).
 - H.264 video via MediaCodec; AAC-ELD/LC audio via MediaCodec + AAudio (`audio.c`). Only AAC is advertised (`cn=2,3`) because there is no ALAC decoder. Foreground service and boot start come later.
-- No device in CI: testing needs the real TV on the same Wi-Fi (`adb connect <ip>:5555`); emulator NAT hides mDNS.
+- No device in CI: testing needs the real TV on the same Wi-Fi (`adb connect <ip>:5555`); emulator NAT hides mDNS. An emulator is still good for UI work (idle screen, focus, settings); on an Apple-silicon Mac use an arm64 image, on Intel the `x86_64` ABI is built too.
+- The NDK version lives only in `gradle.properties` (`nearpane.ndkVersion`); `scripts/setup-deps.sh` and CI read it from there. ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64`.
+- UI state is one `Facts` value reduced by the pure `reduce()` in `airplay/ReceiverState.kt` into `ReceiverState` (Starting, Ready, Offline, Connecting, Mirroring, Stalled, Disconnected, Error). Writers call `Session.dispatch(Event)`; the UI reads `Session.facts`. User-visible strings are in `res/values/strings.xml`.
+- Plug and play is a product rule: no PIN, pairing or approval prompt, and nothing that needs adb for normal use.
 
 ## Commands
 
@@ -28,18 +31,19 @@ Nearpane is an Android TV app (Kotlin + Compose for TV + NDK C) that acts as a w
 ./gradlew assembleDebug          # build debug APK
 ./gradlew installDebug           # install on connected device/emulator (use an Android TV emulator)
 ./gradlew lint                   # Android lint
-./gradlew test                   # JVM unit tests (none exist yet; app/src/test is absent)
-./gradlew connectedAndroidTest   # instrumented/Compose UI tests (none exist yet; app/src/androidTest is absent)
-./gradlew test --tests 'com.sanyamarya.nearpane.SomeTest'   # single unit test class
+./gradlew test                   # JVM unit tests (app/src/test): state machine, network policy, display mode, TXT parsing
+scripts/host-tests.sh            # host-compiled C tests (scripts/host-tests/*_test.c, ASan/UBSan): ring, drift, clock, PTS, IDR, TXT
+./gradlew test --tests 'com.sanyamarya.nearpane.airplay.ReceiverStateTest'   # single unit test class
+./gradlew connectedAndroidTest   # instrumented/Compose UI tests (none exist; app/src/androidTest is absent)
 ```
 
-Note: the build declares no `junit`/`androidx.test.ext` dependencies yet — only `compose-ui-test-junit4` for androidTest. Add `testImplementation` deps before writing JVM tests.
+`junit` is a `testImplementation` dependency. Test pure logic: extract it from Android-bound code instead of mocking `Context`. The phase gate is `./gradlew assembleDebug lint test && scripts/host-tests.sh`. Design decisions live in `docs/decisions/` (native threading, multi-Mac, overlay fallback, A/V sync, HEVC); read them before changing the native code.
 
 ## Build setup
 
 - AGP 9.0.1, Gradle 9.2.1, Kotlin 2.0.21. AGP 9 provides built-in Kotlin support, so there is no `org.jetbrains.kotlin.android` plugin — only `kotlin.compose`. Don't add the kotlin-android plugin.
 - All versions live in the version catalog `gradle/libs.versions.toml`; reference deps via `libs.*` aliases.
-- `compileSdk` 36 (minor 1, new `compileSdk { version = release(...) }` DSL), `targetSdk` 36, `minSdk` 21, Java 11 bytecode.
+- `compileSdk` 36 (minor 1, new `compileSdk { version = release(...) }` DSL), `targetSdk` 36, `minSdk` 29, Java 11 bytecode.
 - Repositories are centralized in `settings.gradle.kts` (`FAIL_ON_PROJECT_REPOS`) — don't add repositories in module build files.
 
 ## UI conventions

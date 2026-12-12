@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Read the NDK version
+        run: echo "NDK_VERSION=$(sed -n 's/^nearpane.ndkVersion=//p' gradle.properties)" >> "$GITHUB_ENV"
+
+      - name: Install the NDK and CMake
+        run: sdkmanager "ndk;${NDK_VERSION}" "cmake;3.22.1"
+
+      # UxPlay, libplist and a static OpenSSL per ABI. Slow, so keyed on the script that builds them.
+      - name: Cache native dependencies
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/cpp/third_party
+          key: third-party-${{ hashFiles('scripts/setup-deps.sh', 'gradle.properties') }}
+
+      - name: Fetch and build native dependencies
+        run: scripts/setup-deps.sh
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build, lint and unit tests
+        run: ./gradlew assembleDebug lint test
+
+      - name: Host C tests
+        run: scripts/host-tests.sh

@@ -7,12 +7,13 @@ UXPLAY_COMMIT=28ed70a9876fe3f5864479f4e0d07abe4678383a
 LIBPLIST_COMMIT=f41b1ea67045e0c09339974d83e389972d84f166
 OPENSSL_TAG=openssl-3.5.9
 API=29
-ABIS=(arm64-v8a armeabi-v7a)
+ABIS=(arm64-v8a armeabi-v7a x86_64)
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$ROOT/app/src/main/cpp/third_party"
 SDK="${ANDROID_HOME:-$(sed -n 's/^sdk.dir=//p' "$ROOT/local.properties")}"
-NDK="${ANDROID_NDK_ROOT:-$SDK/ndk/28.2.13676358}"
+NDK_VERSION="$(sed -n 's/^nearpane.ndkVersion=//p' "$ROOT/gradle.properties")"
+NDK="${ANDROID_NDK_ROOT:-$SDK/ndk/$NDK_VERSION}"
 mkdir -p "$DEST"
 
 fetch() { # name url commit

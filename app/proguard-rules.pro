@@ -19,3 +19,11 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# JNI: libnearpane.so looks these up by name. Renaming or removing any of them would crash at runtime.
+# - Native: the native methods and the upcall target types.
+# - Every Native.Listener implementation (Receiver): onMirroring and onClient are called from C.
+-keep class com.sanyamarya.nearpane.airplay.Native { *; }
+-keep interface com.sanyamarya.nearpane.airplay.Native$Listener { *; }
+-keep class * implements com.sanyamarya.nearpane.airplay.Native$Listener { *; }
+

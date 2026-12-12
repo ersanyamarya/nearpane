@@ -12,7 +12,7 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "com.sanyamarya.nearpane"
-    ndkVersion = "28.2.13676358"
+    ndkVersion = providers.gradleProperty("nearpane.ndkVersion").get()
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -26,7 +26,7 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") } // x86_64: the Android TV emulator on Intel hosts
     }
 
     externalNativeBuild {
@@ -57,7 +57,7 @@ android {
             if (hasKeystore) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            isMinifyEnabled = false
+            isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
