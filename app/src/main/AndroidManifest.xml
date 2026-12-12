@@ -21,6 +21,13 @@
         android:name="android.software.leanback"
         android:required="false" />
 
+    <!-- lets us check that this device has a screen for the overlay permission (API 30+ package visibility) -->
+    <queries>
+        <intent>
+            <action android:name="android.settings.action.MANAGE_OVERLAY_PERMISSION" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

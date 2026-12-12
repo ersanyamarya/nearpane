@@ -26,12 +26,28 @@
     <string name="name_button">Name: %1$s</string>
     <string name="name_field_label">Device name</string>
     <string name="name_saved">Now visible as %1$s</string>
+    <string name="settings_button">Settings</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_done">Done</string>
+    <string name="quit_button">Quit Nearpane</string>
     <string name="boot_button">Start on boot: %1$s</string>
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="no_network">no network</string>
 
+    <!-- Come to front (overlay permission) -->
+    <string name="overlay_card_title">Let Nearpane come to the front</string>
+    <string name="overlay_card_body">So your Mac appears even when you\'re in another app. Turn on Nearpane under Display over other apps.</string>
+    <string name="overlay_open">Open settings</string>
+    <string name="overlay_not_now">Not now</string>
+    <string name="overlay_hint">Open Nearpane before you mirror. This screen doesn\'t let apps jump in front on their own.</string>
+    <string name="overlay_row">Come to front: Off</string>
+
     <!-- Notification -->
     <string name="channel_name">Receiver</string>
     <string name="notification_title">%1$s is listening</string>
+    <string name="notification_stop">Stop</string>
+    <string name="channel_mirroring">Mirroring alerts</string>
+    <string name="mirroring_title">Mirroring from %1$s</string>
+    <string name="mirroring_text">Open Nearpane to see it.</string>
 </resources>

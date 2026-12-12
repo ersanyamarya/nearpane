@@ -26,11 +26,25 @@ Requires NDK 28.2 and CMake 3.22.1 from the Android SDK. minSdk is 29.
 
 GPL-3.0, inherited from [UxPlay](https://github.com/FDH2/UxPlay). See `LICENSE`.
 
-## Setup on the device
+## Connect
 
-The receiver runs as a foreground service and, with "Start on boot" on, starts after a reboot.
-To let it bring the picture to the front when the Mac connects, grant the overlay permission once:
+1. Install Nearpane on the Android TV, phone or tablet and open it once. It starts listening and shows its name.
+2. On your Mac, open Control Center → Screen Mirroring and pick that name (or System Settings → Displays → "+").
+3. The picture and sound appear on the Android screen. Press Back on the Android device to end the session.
 
-```bash
-adb shell appops set com.sanyamarya.nearpane SYSTEM_ALERT_WINDOW allow
-```
+On first launch Nearpane asks, once, for "Display over other apps". It is optional: it lets the video come to the
+front when your Mac connects while another app is open. If you skip it, or your device has no screen for it, just open
+Nearpane before you mirror. With "Start on boot" on (the default), the receiver is already listening after a restart.
+Stop and Quit live in the notification and in Settings.
+
+## Troubleshooting
+
+- **Nearpane is not in the Mac's list:** the Mac and the Android device must be on the same Wi-Fi network. Guest
+  networks often isolate devices from each other; use the main network or a wired connection.
+- **It disappears after a while on a TV:** some TVs cut the network in deep standby. Keep the TV on or in a light
+  standby; Nearpane holds a Wi-Fi lock to help.
+- **The screen says "Join the same Wi-Fi as your Mac":** the device has no Wi-Fi or Ethernet address yet.
+- **Nothing shows when the Mac connects, but you hear it:** open Nearpane; the video is already running. Allow
+  "Display over other apps" in Settings to avoid this where the device supports it.
+- **Logs:** `adb logcat -s Nearpane`.
+

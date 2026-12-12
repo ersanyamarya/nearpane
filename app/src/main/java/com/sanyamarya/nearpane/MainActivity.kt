@@ -1,6 +1,8 @@
 package com.sanyamarya.nearpane
 
+import android.Manifest
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.SurfaceHolder
@@ -42,12 +44,16 @@ import com.sanyamarya.nearpane.ui.theme.White
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 class MainActivity : ComponentActivity() {
+    /** "Display over other apps"; re-read in onResume because the user returns from the settings screen. */
+    private var overlayGranted by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) installSplashScreen()
         setTheme(R.style.Theme_Nearpane)
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         ReceiverService.start(this)
+        askForNotificationsOnce()
 
         setContent {
             NearpaneTheme {
@@ -73,6 +79,15 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = showingVideo) { ReceiverService.restart(this@MainActivity) }
 
                 var startOnBoot by remember { mutableStateOf(Prefs.startOnBoot(this)) }
+                // "Display over other apps": re-read when we come back from the settings screen.
+                var promptSeen by remember { mutableStateOf(Prefs.overlayPromptSeen(this)) }
+                val canAsk = remember(overlayGranted) { OverlayAccess.canAsk(this@MainActivity) }
+                val openOverlaySettings = {
+                    Prefs.setOverlayPromptSeen(this@MainActivity)
+                    promptSeen = true
+                    OverlayAccess.settingsIntent(this@MainActivity)?.let { runCatching { startActivity(it) } }
+                    Unit
+                }
                 val deviceName = facts.name.ifEmpty { Prefs.deviceName(this) }
 
                 Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
@@ -118,11 +133,37 @@ class MainActivity : ComponentActivity() {
                                 Prefs.deviceName(this@MainActivity)
                             },
                             onRetry = { ReceiverService.restart(this@MainActivity) },
+                            overlayPrompt = canAsk && !promptSeen,
+                            overlayHint = !overlayGranted && (!canAsk || promptSeen),
+                            overlayRow = canAsk && promptSeen,
+                            onOverlayOpen = openOverlaySettings,
+                            onOverlayDismiss = {
+                                Prefs.setOverlayPromptSeen(this@MainActivity)
+                                promptSeen = true
+                            },
+                            onQuit = {
+                                ReceiverService.quit(this@MainActivity)
+                                finishAndRemoveTask()
+                            },
                         )
                     }
                 }
             }
         }
+    }
+
+    /** Phones and tablets only, once, and never blocking: the foreground notification shows either way. */
+    private fun askForNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) || Prefs.notificationsAsked(this)) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        Prefs.setNotificationsAsked(this)
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        overlayGranted = OverlayAccess.granted(this)
     }
 
     override fun onStart() {

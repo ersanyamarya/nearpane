@@ -3,6 +3,7 @@ package com.sanyamarya.nearpane.airplay
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -12,6 +13,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.graphics.drawable.Icon
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.IBinder
@@ -26,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -67,20 +70,27 @@ class ReceiverService : Service() {
         receiver = Receiver(this)
         worker.execute { announceAndStart() }
 
-        // While mirroring: keep Wi-Fi awake, bring the video to the front if the UI is hidden, and watch the
-        // frame count so a frozen stream shows as "Reconnecting".
+        // While mirroring: keep Wi-Fi awake, bring the video to the front if the UI is hidden (see
+        // docs/decisions/overlay-fallback.md), and watch the frame count so a frozen stream shows as "Reconnecting".
         scope.launch {
             Session.facts.map { it.mirroring }.distinctUntilChanged().collectLatest { active ->
                 updateWifiLock()
-                if (!active) return@collectLatest
-                if (!Session.visible) {
-                    startActivity(Intent(this@ReceiverService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                if (!active) {
+                    cancelMirroringNotification()
+                    return@collectLatest
                 }
-                val detector = StallDetector()
-                detector.reset(SystemClock.elapsedRealtime())
-                while (true) {
-                    delay(HEARTBEAT_MS)
-                    detector.poll(Native.framesRendered(), SystemClock.elapsedRealtime())?.let(Session::dispatch)
+                try {
+                    coroutineScope {
+                        if (!Session.visible) launch { bringToFront() }
+                        val detector = StallDetector()
+                        detector.reset(SystemClock.elapsedRealtime())
+                        while (true) {
+                            delay(HEARTBEAT_MS)
+                            detector.poll(Native.framesRendered(), SystemClock.elapsedRealtime())?.let(Session::dispatch)
+                        }
+                    }
+                } finally {
+                    cancelMirroringNotification()
                 }
             }
         }
@@ -102,6 +112,36 @@ class ReceiverService : Service() {
             .build()
         connectivity.registerNetworkCallback(request, networkCallback)
     }
+
+    /**
+     * Tries to show the video. With "Display over other apps" granted this works; without it Android may block
+     * the start silently, so after a moment check and, on phones and tablets, post a tap-to-open notification.
+     * Android TV drops such notifications, so nothing is posted there (the idle screen explains instead).
+     */
+    private suspend fun bringToFront() {
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        delay(FRONT_CHECK_MS)
+        if (Session.visible || packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) return
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_MIRRORING, getString(R.string.channel_mirroring), NotificationManager.IMPORTANCE_HIGH),
+        )
+        val open = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val mac = Session.facts.value.client ?: getString(R.string.client_unknown)
+        manager.notify(
+            MIRRORING_NOTIFICATION,
+            Notification.Builder(this, CHANNEL_MIRRORING)
+                .setSmallIcon(applicationInfo.icon)
+                .setContentTitle(getString(R.string.mirroring_title, mac))
+                .setContentText(getString(R.string.mirroring_text))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build(),
+        )
+    }
+
+    private fun cancelMirroringNotification() =
+        getSystemService(NotificationManager::class.java).cancel(MIRRORING_NOTIFICATION)
 
     /** Folds a burst of network events into one check, a moment after the last one. Safe from any thread. */
     private fun scheduleNetworkCheck() {
@@ -161,14 +201,29 @@ class ReceiverService : Service() {
         wifiLocks.forEach { if (want && !it.isHeld) it.acquire() else if (!want && it.isHeld) it.release() }
     }
 
-    private fun notification() = Notification.Builder(this, CHANNEL)
-        .setSmallIcon(applicationInfo.icon)
-        .setContentTitle(getString(R.string.notification_title, Prefs.deviceName(this)))
-        .setOngoing(true)
-        .build()
+    private fun notification(): Notification {
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getService(
+            this, 1, Intent(this, ReceiverService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+        )
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(applicationInfo.icon)
+            .setContentTitle(getString(R.string.notification_title, Prefs.deviceName(this)))
+            .setContentIntent(open)
+            .addAction(Notification.Action.Builder(Icon.createWithResource(this, applicationInfo.icon), getString(R.string.notification_stop), stop).build())
+            .setOngoing(true)
+            .build()
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_RESTART) worker.execute { restartReceiver() }
+        when (intent?.action) {
+            ACTION_RESTART -> worker.execute { restartReceiver() }
+            // Stop and Quit end the service for good; it comes back on the next app launch or boot.
+            ACTION_STOP -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+        }
         return START_STICKY
     }
 
@@ -188,11 +243,20 @@ class ReceiverService : Service() {
 
     companion object {
         private const val CHANNEL = "receiver"
+        private const val CHANNEL_MIRRORING = "mirroring"
+        private const val MIRRORING_NOTIFICATION = 2
         private const val HEARTBEAT_MS = 500L
+        private const val FRONT_CHECK_MS = 1500L
         private const val ACTION_RESTART = "com.sanyamarya.nearpane.RESTART"
+        private const val ACTION_STOP = "com.sanyamarya.nearpane.STOP"
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, ReceiverService::class.java))
+        }
+
+        /** Stops the receiver until the app is opened again or the device reboots. */
+        fun quit(context: Context) {
+            context.stopService(Intent(context, ReceiverService::class.java))
         }
 
         fun restart(context: Context) {

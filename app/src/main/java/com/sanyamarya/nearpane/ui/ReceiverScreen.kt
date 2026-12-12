@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -74,7 +75,17 @@ fun ReceiverScreen(
     /** Saves the name and re-announces; returns the name that is now in effect. */
     onSaveName: (String) -> String,
     onRetry: () -> Unit,
+    onQuit: () -> Unit,
+    /** Show the one-time card asking for "Display over other apps". */
+    overlayPrompt: Boolean,
+    /** Overlay is off and can't (or won't) be granted: tell people to open the app before mirroring. */
+    overlayHint: Boolean,
+    /** Offer the permission again in settings (it was skipped). */
+    overlayRow: Boolean,
+    onOverlayOpen: () -> Unit,
+    onOverlayDismiss: () -> Unit,
 ) {
+    var settingsOpen by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(deviceName) }
     var editing by remember { mutableStateOf(false) }
     var savedName by remember { mutableStateOf<String?>(null) }
@@ -86,12 +97,13 @@ fun ReceiverScreen(
     LaunchedEffect(deviceName) { if (!editing) name = deviceName }
     LaunchedEffect(savedName) { if (savedName != null) { delay(3000); savedName = null } }
     // D-pad users land on the main control, and return to it after an edit.
-    LaunchedEffect(editing) { if (!editing) runCatching { primaryFocus.requestFocus() } }
+    LaunchedEffect(editing, settingsOpen, overlayPrompt) { if (!editing && !settingsOpen && !overlayPrompt) runCatching { primaryFocus.requestFocus() } }
     // Back drops an unfinished edit instead of leaving the app.
     BackHandler(enabled = editing) {
         name = deviceName
         editing = false
     }
+    BackHandler(enabled = settingsOpen && !editing) { settingsOpen = false }
 
     fun save() {
         name = onSaveName(name)
@@ -123,7 +135,6 @@ fun ReceiverScreen(
                 .graphicsLayer { translationX = drift.first * density; translationY = drift.second * density }
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(if (compact) 24.dp else 48.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 NearpaneLogo(
@@ -135,7 +146,18 @@ fun ReceiverScreen(
                 Text(stringResource(R.string.wordmark), style = MaterialTheme.typography.titleLarge, color = White)
             }
 
-            Status(state, deviceName = name, compact = compact, onRetry = onRetry)
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (settingsOpen) {
+                    SettingsPanel(
+                        startOnBoot, onToggleBoot, onQuit, onClose = { settingsOpen = false },
+                        overlayRow = overlayRow, onOverlayOpen = onOverlayOpen,
+                    )
+                } else if (overlayPrompt && state is ReceiverState.Ready && !editing) {
+                    OverlayCard(onOpen = onOverlayOpen, onNotNow = onOverlayDismiss)
+                } else {
+                    Status(state, deviceName = name, compact = compact, overlayHint = overlayHint, onRetry = onRetry)
+                }
+            }
 
             val controls: @Composable () -> Unit = {
                 if (editing) {
@@ -165,16 +187,15 @@ fun ReceiverScreen(
                         onClick = { editing = true },
                         modifier = Modifier.focusRequester(primaryFocus),
                     )
-                    ControlButton(
-                        text = stringResource(R.string.boot_button, stringResource(if (startOnBoot) R.string.on else R.string.off)),
-                        onClick = onToggleBoot,
-                    )
+                    ControlButton(text = stringResource(R.string.settings_button), onClick = { settingsOpen = true })
                 }
             }
             // Left slot: the address (diagnostic) or, for a moment after a rename, the confirmation.
             val note = savedName?.let { stringResource(R.string.name_saved, it) } ?: (ip ?: stringResource(R.string.no_network))
             val noteColor = if (savedName != null) Mint else MutedOnDark
-            if (compact) {
+            if (settingsOpen) {
+                // the panel carries its own controls
+            } else if (compact) {
                 Column(
                     Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -196,7 +217,7 @@ fun ReceiverScreen(
 /** The centre of the idle screen: one headline for the current state, plus what to do about it. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun Status(state: ReceiverState, deviceName: String, compact: Boolean, onRetry: () -> Unit) {
+private fun Status(state: ReceiverState, deviceName: String, compact: Boolean, overlayHint: Boolean, onRetry: () -> Unit) {
     // Long names step down a size so they wrap on spaces at most, never mid-word.
     val type = MaterialTheme.typography
     val big = when {
@@ -225,6 +246,12 @@ private fun Status(state: ReceiverState, deviceName: String, compact: Boolean, o
                             stringResource(R.string.hint_connect, deviceName),
                             style = MaterialTheme.typography.bodyLarge, color = MutedOnDark, textAlign = TextAlign.Center,
                         )
+                        if (overlayHint) {
+                            Text(
+                                stringResource(R.string.overlay_hint),
+                                style = MaterialTheme.typography.bodyLarge, color = White, textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                     ReceiverState.Offline -> Text(
                         stringResource(R.string.status_offline),
@@ -268,3 +295,57 @@ private fun Headline(text: String, style: androidx.compose.ui.text.TextStyle, co
 @Composable
 private fun Headline(text: androidx.compose.ui.text.AnnotatedString, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color) =
     Text(text, style = style, color = color, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+
+/** Rarely needed options, kept off the idle screen so it stays calm. Replaces the status while open. */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun SettingsPanel(
+    startOnBoot: Boolean,
+    onToggleBoot: () -> Unit,
+    onQuit: () -> Unit,
+    onClose: () -> Unit,
+    overlayRow: Boolean,
+    onOverlayOpen: () -> Unit,
+) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleLarge, color = White)
+        Spacer(Modifier.height(8.dp))
+        ControlButton(
+            text = stringResource(R.string.boot_button, stringResource(if (startOnBoot) R.string.on else R.string.off)),
+            onClick = onToggleBoot,
+            modifier = Modifier.focusRequester(first),
+        )
+        if (overlayRow) ControlButton(text = stringResource(R.string.overlay_row), onClick = onOverlayOpen)
+        ControlButton(text = stringResource(R.string.quit_button), onClick = onQuit)
+        ControlButton(text = stringResource(R.string.settings_done), onClick = onClose, filled = true)
+    }
+}
+
+/** One-time, skippable ask for "Display over other apps". It never blocks mirroring. */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun OverlayCard(onOpen: () -> Unit, onNotNow: () -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Column(
+        Modifier.widthIn(max = 900.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(
+            Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(stringResource(R.string.overlay_card_title), style = MaterialTheme.typography.headlineMedium, color = White, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.overlay_card_body), style = MaterialTheme.typography.bodyLarge, color = MutedOnDark, textAlign = TextAlign.Center)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            ControlButton(text = stringResource(R.string.overlay_open), onClick = onOpen, filled = true, modifier = Modifier.focusRequester(first))
+            ControlButton(text = stringResource(R.string.overlay_not_now), onClick = onNotNow)
+        }
+    }
+}
