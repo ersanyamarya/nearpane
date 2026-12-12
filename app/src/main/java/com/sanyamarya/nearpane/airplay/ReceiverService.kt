@@ -156,6 +156,7 @@ class ReceiverService : Service() {
         announcedIp = Receiver.localIp(this)
         Session.dispatch(Event.Name(Prefs.deviceName(this)))
         Session.dispatch(Event.Ip(announcedIp))
+        Native.setLowLatency(Prefs.lowLatency(this))
         val ok = receiver.start()
         Session.dispatch(Event.StartError(if (ok) null else "start failed"))
         Session.dispatch(Event.Running(ok))

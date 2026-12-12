@@ -72,6 +72,10 @@ fun ReceiverScreen(
     deviceName: String,
     startOnBoot: Boolean,
     onToggleBoot: () -> Unit,
+    lowLatency: Boolean,
+    onToggleLowLatency: () -> Unit,
+    videoFill: Boolean,
+    onToggleVideoFill: () -> Unit,
     /** Saves the name and re-announces; returns the name that is now in effect. */
     onSaveName: (String) -> String,
     onRetry: () -> Unit,
@@ -149,7 +153,7 @@ fun ReceiverScreen(
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (settingsOpen) {
                     SettingsPanel(
-                        startOnBoot, onToggleBoot, onQuit, onClose = { settingsOpen = false },
+                        startOnBoot, onToggleBoot, lowLatency, onToggleLowLatency, videoFill, onToggleVideoFill, onQuit, onClose = { settingsOpen = false },
                         overlayRow = overlayRow, onOverlayOpen = onOverlayOpen,
                     )
                 } else if (overlayPrompt && state is ReceiverState.Ready && !editing) {
@@ -302,6 +306,10 @@ private fun Headline(text: androidx.compose.ui.text.AnnotatedString, style: andr
 private fun SettingsPanel(
     startOnBoot: Boolean,
     onToggleBoot: () -> Unit,
+    lowLatency: Boolean,
+    onToggleLowLatency: () -> Unit,
+    videoFill: Boolean,
+    onToggleVideoFill: () -> Unit,
     onQuit: () -> Unit,
     onClose: () -> Unit,
     overlayRow: Boolean,
@@ -316,6 +324,14 @@ private fun SettingsPanel(
             text = stringResource(R.string.boot_button, stringResource(if (startOnBoot) R.string.on else R.string.off)),
             onClick = onToggleBoot,
             modifier = Modifier.focusRequester(first),
+        )
+        ControlButton(
+            text = stringResource(R.string.latency_button, stringResource(if (lowLatency) R.string.on else R.string.off)),
+            onClick = onToggleLowLatency,
+        )
+        ControlButton(
+            text = stringResource(R.string.scaling_button, stringResource(if (videoFill) R.string.scaling_fill else R.string.scaling_fit)),
+            onClick = onToggleVideoFill,
         )
         if (overlayRow) ControlButton(text = stringResource(R.string.overlay_row), onClick = onOverlayOpen)
         ControlButton(text = stringResource(R.string.quit_button), onClick = onQuit)

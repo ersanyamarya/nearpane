@@ -49,6 +49,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Per-second video/network stats in logcat (native_bridge.c); compiled out of release.
+            externalNativeBuild { cmake { cFlags += "-DNEARPANE_STATS" } }
+        }
         release {
             if (hasKeystore) {
                 signingConfig = signingConfigs.getByName("release")

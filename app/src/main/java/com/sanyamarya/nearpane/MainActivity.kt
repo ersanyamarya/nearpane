@@ -13,6 +13,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
@@ -80,6 +83,8 @@ class MainActivity : ComponentActivity() {
 
                 var startOnBoot by remember { mutableStateOf(Prefs.startOnBoot(this)) }
                 // "Display over other apps": re-read when we come back from the settings screen.
+                var videoFill by remember { mutableStateOf(Prefs.videoFill(this)) }
+                var lowLatency by remember { mutableStateOf(Prefs.lowLatency(this)) }
                 var promptSeen by remember { mutableStateOf(Prefs.overlayPromptSeen(this)) }
                 val canAsk = remember(overlayGranted) { OverlayAccess.canAsk(this@MainActivity) }
                 val openOverlaySettings = {
@@ -90,13 +95,17 @@ class MainActivity : ComponentActivity() {
                 }
                 val deviceName = facts.name.ifEmpty { Prefs.deviceName(this) }
 
-                Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+                BoxWithConstraints(Modifier.fillMaxSize().background(Ink).clipToBounds(), contentAlignment = Alignment.Center) {
+                    // Fit letterboxes the whole picture; Fill scales it to cover the screen and crops the overflow.
+                    val aspect = if (facts.width > 0 && facts.height > 0) facts.width.toFloat() / facts.height else 0f
+                    val videoModifier = when {
+                        !showingVideo || aspect == 0f -> Modifier.fillMaxSize()
+                        !videoFill -> Modifier.aspectRatio(aspect)
+                        maxWidth / maxHeight > aspect -> Modifier.requiredSize(maxWidth, maxWidth / aspect)
+                        else -> Modifier.requiredSize(maxHeight * aspect, maxHeight)
+                    }
                     AndroidView(
-                        modifier = if (showingVideo && facts.width > 0 && facts.height > 0) {
-                            Modifier.aspectRatio(facts.width.toFloat() / facts.height)
-                        } else {
-                            Modifier.fillMaxSize()
-                        },
+                        modifier = videoModifier,
                         factory = { context ->
                             SurfaceView(context).apply {
                                 holder.addCallback(object : SurfaceHolder.Callback {
@@ -123,6 +132,17 @@ class MainActivity : ComponentActivity() {
                             ip = facts.ip,
                             deviceName = deviceName,
                             startOnBoot = startOnBoot,
+                            lowLatency = lowLatency,
+                            onToggleLowLatency = {
+                                lowLatency = !lowLatency
+                                Prefs.setLowLatency(this@MainActivity, lowLatency)
+                                Native.setLowLatency(lowLatency)
+                            },
+                            videoFill = videoFill,
+                            onToggleVideoFill = {
+                                videoFill = !videoFill
+                                Prefs.setVideoFill(this@MainActivity, videoFill)
+                            },
                             onToggleBoot = {
                                 startOnBoot = !startOnBoot
                                 Prefs.setStartOnBoot(this@MainActivity, startOnBoot)

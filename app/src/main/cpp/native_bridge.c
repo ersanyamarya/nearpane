@@ -15,6 +15,7 @@
 #include <time.h>
 
 #include "audio.h"
+#include "avclock.h"
 #include "dnssd.h"
 #include "logger.h"
 #include "raop_ntp.h"
@@ -31,6 +32,13 @@ typedef struct {
     AMediaCodec *codec;
     atomic_int running; /* cleared by decoder_stop: the drain thread exits and drops its reference */
     int refs;           /* under g.lock */
+    /* RAOP mirror thread only (cb_video_process) */
+    int64_t seq;        /* access units queued; slot = seq % 64 */
+    int needs_idr;      /* skip non-IDR units until a keyframe (P3) */
+    int64_t idr_wait_since;
+    int idr_skipped;
+    /* written before queueing, read by the drain thread; pts -1 = empty */
+    struct { atomic_llong pts, queued_at, target; } slot[64];
 } decoder_t;
 
 static struct {
@@ -45,7 +53,9 @@ static struct {
     int live;              /* decoders not yet deleted (current, stopping, or being created) */
     int start_pending;     /* window/size allow a decoder but none runs: the next frame starts one */
     int width, height;
-    int64_t pts_us;
+    pts_map_t pts_map;     /* reset per codec/size; PTS = sender time since the first frame */
+    uint8_t csd[512];      /* last leading SPS+PPS seen: lets a new codec decode an IDR without them */
+    int csd_len;
 
     /* the Mac; the newest connection wins (docs/decisions/multi-mac.md) */
     int admitted;            /* a client passed SETUP since the last takeover: its video is accepted */
@@ -76,7 +86,7 @@ static int jni_failed(JNIEnv *env, const char *what)
     return 1;
 }
 
-/* ---- stats: one log line per second while video flows ---- */
+/* ---- clock and stats ---- */
 
 static int64_t now_us(void)
 {
@@ -88,12 +98,32 @@ static int64_t now_us(void)
 /* Total frames shown since boot: the UI's heartbeat for "is video still flowing?". Always on. */
 static atomic_long rendered_total;
 
+/* Shared video clock (docs/decisions/av-sync.md). off_v is touched by the mirror thread only; the drain
+ * thread asks for a raise through off_bump, and the audio path reads the published copy. */
+static offset_est_t off_v;
+static atomic_llong off_bump, off_pub;
+static atomic_int off_have, low_latency;
+
+int avclock_video_offset(int64_t *off_us)
+{
+    if (!atomic_load(&off_have)) return 0;
+    *off_us = atomic_load(&off_pub);
+    return 1;
+}
+
+int64_t avclock_target_latency_us(void)
+{
+    return atomic_load(&low_latency) ? TARGET_LATENCY_LOWEST_US : TARGET_LATENCY_SMOOTH_US;
+}
+
+/* Debug builds only (-DNEARPANE_STATS): one log line per second while video flows. STAT(x) compiles to nothing. */
+#ifdef NEARPANE_STATS
+#define STAT(...) __VA_ARGS__
 static struct {
-    atomic_int frames_in, frames_out, dropped;
-    atomic_int net_ms_sum, net_ms_max, dec_ms_sum, dec_ms_max;
+    atomic_int frames_in, frames_out, dropped, late, idr_skipped;
+    atomic_int jit_ms_sum, jit_ms_max, dec_ms_sum, dec_ms_max, lead_ms_sum, lead_ms_min;
     atomic_long bytes;
-    int64_t queued_at[64]; /* indexed by pts frame number, for decode latency */
-} st;
+} st = { .lead_ms_min = INT32_MAX };
 
 static void stat_max(atomic_int *max, int v)
 {
@@ -101,17 +131,30 @@ static void stat_max(atomic_int *max, int v)
     while (v > cur && !atomic_compare_exchange_weak(max, &cur, v)) {}
 }
 
+static void stat_min(atomic_int *min, int v)
+{
+    int cur = atomic_load(min);
+    while (v < cur && !atomic_compare_exchange_weak(min, &cur, v)) {}
+}
+
 static void stats_log(void)
 {
-    int in = atomic_exchange(&st.frames_out, 0), nin = atomic_exchange(&st.frames_in, 0);
-    int dropped = atomic_exchange(&st.dropped, 0);
-    int net_sum = atomic_exchange(&st.net_ms_sum, 0), net_max = atomic_exchange(&st.net_ms_max, 0);
+    int out = atomic_exchange(&st.frames_out, 0), nin = atomic_exchange(&st.frames_in, 0);
+    int dropped = atomic_exchange(&st.dropped, 0), late = atomic_exchange(&st.late, 0);
+    int idr = atomic_exchange(&st.idr_skipped, 0);
+    int jit_sum = atomic_exchange(&st.jit_ms_sum, 0), jit_max = atomic_exchange(&st.jit_ms_max, 0);
     int dec_sum = atomic_exchange(&st.dec_ms_sum, 0), dec_max = atomic_exchange(&st.dec_ms_max, 0);
+    int lead_sum = atomic_exchange(&st.lead_ms_sum, 0), lead_min = atomic_exchange(&st.lead_ms_min, INT32_MAX);
     long bytes = atomic_exchange(&st.bytes, 0);
     if (!nin) return;
-    LOGI("stats: in %d fps, out %d fps, dropped %d, %ld kbit/s, network avg %d max %d ms, decode avg %d max %d ms",
-         nin, in, dropped, bytes * 8 / 1000, net_sum / nin, net_max, in ? dec_sum / in : 0, dec_max);
+    LOGI("stats: in %d fps, out %d fps, dropped %d, %ld kbit/s, jitter avg %d max %d ms, decode avg %d max %d ms",
+         nin, out, dropped, bytes * 8 / 1000, jit_sum / nin, jit_max, out ? dec_sum / out : 0, dec_max);
+    LOGI("sync: late %d, idr_skip %d, lead avg/min %d/%d ms, off_v %lld us", late, idr, out ? lead_sum / out : 0,
+         out ? lead_min : 0, (long long) atomic_load(&off_pub));
 }
+#else
+#define STAT(...) ((void) 0)
+#endif
 
 /* ---- listener ---- */
 
@@ -272,22 +315,80 @@ static void decoder_put(decoder_t *d)
     pthread_mutex_unlock(&g.lock);
 }
 
+/* A decoded frame waiting for its release time. */
+typedef struct { ssize_t index; int64_t pts, target; } held_t;
+
 static void *drain_loop(void *arg)
 {
     decoder_t *d = arg;
     AMediaCodecBufferInfo info;
-    int64_t last_log = now_us();
+    held_t fifo[JITTER_FRAMES_SMOOTH];
+    int n = 0, late_streak = 0;
+    int64_t period = PERIOD_START_US, last_pts = -1;
+    STAT(int64_t last_log = now_us());
     while (atomic_load(&d->running)) {
-        ssize_t i = AMediaCodec_dequeueOutputBuffer(d->codec, &info, 10000);
-        if (i >= 0) {
-            int ms = (int) ((now_us() - st.queued_at[(info.presentationTimeUs / 16666) % 64]) / 1000);
-            atomic_fetch_add(&rendered_total, 1);
-            atomic_fetch_add(&st.frames_out, 1);
-            atomic_fetch_add(&st.dec_ms_sum, ms);
-            stat_max(&st.dec_ms_max, ms);
-            AMediaCodec_releaseOutputBuffer(d->codec, i, true); /* show immediately */
+        int cap = atomic_load(&low_latency) ? JITTER_FRAMES_LOWEST : JITTER_FRAMES_SMOOTH;
+        int64_t now = now_us();
+        if (n < cap) {
+            int64_t wait = DRAIN_WAIT_MAX_US;
+            if (n) {
+                wait = fifo[0].target - RELEASE_LEAD_US - now;
+                wait = wait < 0 ? 0 : wait > DRAIN_WAIT_MAX_US ? DRAIN_WAIT_MAX_US : wait;
+            }
+            ssize_t i = AMediaCodec_dequeueOutputBuffer(d->codec, &info, wait);
+            if (i >= 0) {
+                int64_t pts = info.presentationTimeUs, queued_at = 0, target = 0;
+                for (int k = 0; k < 64; k++) { /* slot lookup by pts; missing: no latency sample, render now */
+                    if (atomic_load(&d->slot[k].pts) == pts) {
+                        queued_at = atomic_load(&d->slot[k].queued_at);
+                        target = atomic_load(&d->slot[k].target);
+                        break;
+                    }
+                }
+                if (last_pts >= 0) period = av_period_update(period, pts - last_pts);
+                last_pts = pts;
+                STAT(if (queued_at) {
+                    int ms = (int) ((now_us() - queued_at) / 1000);
+                    atomic_fetch_add(&st.dec_ms_sum, ms);
+                    stat_max(&st.dec_ms_max, ms);
+                });
+                (void) queued_at;
+                fifo[n++] = (held_t) { i, pts, target };
+            }
+            now = now_us();
         }
-        if (now_us() - last_log >= 1000000) { last_log = now_us(); stats_log(); }
+        while (n) {
+            int64_t at = now;
+            av_action_t act = fifo[0].target ? av_video_action(now, fifo[0].target, period, late_streak,
+                                                               RELEASE_LEAD_US, &at) : AV_RENDER;
+            if (act == AV_HOLD) {
+                if (n < cap) break;
+                at = fifo[0].target; /* full: hand it to the codec/compositor with its time rather than stall */
+            }
+            if (act == AV_DROP) {
+                AMediaCodec_releaseOutputBuffer(d->codec, fifo[0].index, false);
+                late_streak++;
+                STAT(atomic_fetch_add(&st.late, 1));
+            } else {
+                if (late_streak >= LATE_STREAK_MAX && fifo[0].target && now > fifo[0].target) {
+                    atomic_fetch_add(&off_bump, now - fifo[0].target); /* we keep missing: the offset was too low */
+                }
+                late_streak = 0;
+                if (at > now) AMediaCodec_releaseOutputBufferAtTime(d->codec, fifo[0].index, at * 1000);
+                else AMediaCodec_releaseOutputBuffer(d->codec, fifo[0].index, true);
+                atomic_fetch_add(&rendered_total, 1);
+                STAT(if (fifo[0].target) {
+                    int lead = (int) ((fifo[0].target - now) / 1000);
+                    atomic_fetch_add(&st.frames_out, 1);
+                    atomic_fetch_add(&st.lead_ms_sum, lead);
+                    stat_min(&st.lead_ms_min, lead);
+                } else {
+                    atomic_fetch_add(&st.frames_out, 1);
+                });
+            }
+            memmove(fifo, fifo + 1, (size_t) --n * sizeof(fifo[0]));
+        }
+        STAT(if (now_us() - last_log >= 1000000) { last_log = now_us(); stats_log(); });
     }
     decoder_put(d);
     return NULL;
@@ -301,7 +402,7 @@ static void decoder_stop(void)
     g.dec = NULL;
 }
 
-static AMediaCodec *create_codec(ANativeWindow *window, int width, int height)
+static AMediaCodec *create_codec(ANativeWindow *window, int width, int height, const uint8_t *csd, int csd_len)
 {
     AMediaCodec *codec = AMediaCodec_createDecoderByType("video/avc");
     if (!codec) { LOGE("no H.264 decoder"); return NULL; }
@@ -309,6 +410,7 @@ static AMediaCodec *create_codec(ANativeWindow *window, int width, int height)
     AMediaFormat_setString(fmt, AMEDIAFORMAT_KEY_MIME, "video/avc");
     AMediaFormat_setInt32(fmt, AMEDIAFORMAT_KEY_WIDTH, width);
     AMediaFormat_setInt32(fmt, AMEDIAFORMAT_KEY_HEIGHT, height);
+    if (csd_len) AMediaFormat_setBuffer(fmt, "csd-0", csd, (size_t) csd_len); /* SPS+PPS from an earlier unit */
     AMediaFormat_setInt32(fmt, "low-latency", 1);
     AMediaFormat_setInt32(fmt, AMEDIAFORMAT_KEY_PRIORITY, 0); /* realtime */
     media_status_t err = AMediaCodec_configure(codec, fmt, window, NULL, 0);
@@ -334,17 +436,22 @@ static void decoder_start(void)
 
     ANativeWindow *window = g.window;
     int width = g.width, height = g.height;
+    uint8_t csd[sizeof(g.csd)];
+    int csd_len = g.csd_len;
+    memcpy(csd, g.csd, (size_t) csd_len);
     ANativeWindow_acquire(window);
     g.live++; /* this one, from now until decoder_put deletes it */
     pthread_mutex_unlock(&g.lock);
 
-    AMediaCodec *codec = create_codec(window, width, height);
+    AMediaCodec *codec = create_codec(window, width, height, csd, csd_len);
     ANativeWindow_release(window);
     decoder_t *d = codec ? calloc(1, sizeof(*d)) : NULL;
     if (d) {
         d->codec = codec;
         d->refs = 1; /* the drain thread's */
         atomic_init(&d->running, 1);
+        d->needs_idr = 1; /* a new codec starts at a keyframe */
+        for (int k = 0; k < 64; k++) atomic_init(&d->slot[k].pts, -1);
         pthread_t thread;
         pthread_attr_t attr;
         pthread_attr_init(&attr);
@@ -375,38 +482,76 @@ static void decoder_start(void)
 static void cb_video_process(void *cls, raop_ntp_t *ntp, video_decode_struct *d)
 {
     (void) cls; (void) ntp;
-    if (d->is_h265 || d->data_len <= 0 || d->data[0]) return; /* data[0] != 0: undecryptable */
-    /* capture time on the Mac vs. TV clock: includes encode, Wi-Fi and any clock offset */
-    uint64_t sent = d->ntp_time_remote, now = raop_ntp_get_local_time();
-    if (sent && now > sent) {
-        int net = (int) ((now - sent) / 1000000);
-        atomic_fetch_add(&st.net_ms_sum, net);
-        stat_max(&st.net_ms_max, net);
-    }
-    atomic_fetch_add(&st.frames_in, 1);
-    atomic_fetch_add(&st.bytes, d->data_len);
+    if (d->is_h265 || d->data_len <= 0 || d->data[0]) return; /* data[0] != 0: undecryptable (Annex B starts 00) */
+    int64_t arrival = now_us();
+    int64_t ts = (int64_t) (d->ntp_time_remote / 1000); /* sender (Mac) clock, µs; 0 = unknown */
+    STAT(atomic_fetch_add(&st.frames_in, 1); atomic_fetch_add(&st.bytes, d->data_len));
+
+    int idr = nal_has_idr(d->data, d->data_len);
+    int sets = nal_param_sets_len(d->data, d->data_len);
 
     pthread_mutex_lock(&g.lock);
     if (g.start_pending) decoder_start();
     decoder_t *dec = g.dec;
     int64_t pts = 0;
-    if (dec) { dec->refs++; pts = g.pts_us += 16666; }
+    if (sets > 0 && sets <= (int) sizeof(g.csd)) { memcpy(g.csd, d->data, (size_t) sets); g.csd_len = sets; }
+    if (dec) { dec->refs++; pts = pts_map_next(&g.pts_map, ts); }
     pthread_mutex_unlock(&g.lock);
     if (!dec) return;
 
+    if (dec->needs_idr) {
+        if (!dec->idr_wait_since) dec->idr_wait_since = arrival;
+        if (idr || arrival - dec->idr_wait_since >= IDR_WAIT_MAX_US) {
+            if (!idr) LOGI("no IDR in %d s, resuming", IDR_WAIT_MAX_US / 1000000);
+            if (dec->idr_skipped) LOGI("video recovered, skipped %d frames", dec->idr_skipped);
+            dec->needs_idr = dec->idr_skipped = 0;
+            dec->idr_wait_since = 0;
+        } else {
+            dec->idr_skipped++;
+            STAT(atomic_fetch_add(&st.idr_skipped, 1));
+            decoder_put(dec);
+            return;
+        }
+    }
+
+    /* shared clock: off_v = decaying minimum of (arrival - T_s); the drain thread may ask for a raise */
+    int64_t target = 0;
+    if (ts) {
+        if (off_v.have) off_v.off += atomic_exchange(&off_bump, 0);
+        int64_t off = offset_update(&off_v, arrival, ts);
+        atomic_store(&off_pub, off);
+        atomic_store(&off_have, 1);
+        target = av_target_us(ts, off, avclock_target_latency_us(), arrival);
+        STAT(int jit = (int) ((arrival - ts - off) / 1000);
+             atomic_fetch_add(&st.jit_ms_sum, jit); stat_max(&st.jit_ms_max, jit));
+    }
+
     /* outside g.lock: the main thread never waits for this timeout */
-    ssize_t i = AMediaCodec_dequeueInputBuffer(dec->codec, 30000);
-    if (i < 0) atomic_fetch_add(&st.dropped, 1);
+    ssize_t i = -1;
+    for (int tries = 0; tries < 3 && i < 0 && atomic_load(&dec->running); tries++) {
+        i = AMediaCodec_dequeueInputBuffer(dec->codec, 30000);
+    }
+    int lost = i < 0;
     if (i >= 0) {
         size_t cap;
         uint8_t *buf = AMediaCodec_getInputBuffer(dec->codec, i, &cap);
         if (buf && (size_t) d->data_len <= cap) {
             memcpy(buf, d->data, d->data_len);
-            st.queued_at[(pts / 16666) % 64] = now_us();
+            int k = (int) (dec->seq++ % 64);
+            atomic_store(&dec->slot[k].queued_at, now_us());
+            atomic_store(&dec->slot[k].target, target);
+            atomic_store(&dec->slot[k].pts, pts); /* last: the drain thread matches on it */
             AMediaCodec_queueInputBuffer(dec->codec, i, 0, d->data_len, pts, 0);
         } else {
             AMediaCodec_queueInputBuffer(dec->codec, i, 0, 0, 0, 0);
+            lost = 1;
         }
+    }
+    if (lost) { /* the decoder lacks a unit: later P frames would smear until a keyframe */
+        STAT(atomic_fetch_add(&st.dropped, 1));
+        dec->needs_idr = 1;
+        dec->idr_wait_since = arrival;
+        dec->idr_skipped = 0;
     }
     decoder_put(dec);
 }
@@ -426,6 +571,10 @@ static int cb_set_codec_and_size(void *cls, video_codec_t codec, unsigned short 
     decoder_stop();
     g.width = w;
     g.height = h;
+    memset(&g.pts_map, 0, sizeof(g.pts_map));
+    memset(&off_v, 0, sizeof(off_v)); /* mirror thread owns off_v; this runs on it */
+    atomic_store(&off_have, 0);
+    atomic_store(&off_bump, 0);
     decoder_start();
     pthread_mutex_unlock(&g.lock);
     notify_mirroring(1, w, h);
@@ -491,7 +640,7 @@ static void cb_report_client(void *c, char *id, char *model, char *name, bool *a
 static void cb_audio_process(void *c, raop_ntp_t *n, audio_decode_struct *d)
 {
     (void) c; (void) n;
-    audio_decode(d->data, d->data_len);
+    audio_decode(d->data, d->data_len, (int64_t) (d->ntp_time_remote / 1000));
 }
 static void cb_audio_get_format(void *c, unsigned char *ct, unsigned short *spf, bool *screen, bool *media,
                                 uint64_t *fmt)
@@ -643,6 +792,14 @@ Java_com_sanyamarya_nearpane_airplay_Native_setSurface(JNIEnv *env, jclass cls, 
     /* the RAOP thread starts the decoder on the next frame */
     g.start_pending = !g.dec && g.window && g.width;
     pthread_mutex_unlock(&g.lock);
+}
+
+/* Any thread: read by the video path per frame (docs/decisions/av-sync.md). */
+JNIEXPORT void JNICALL
+Java_com_sanyamarya_nearpane_airplay_Native_setLowLatency(JNIEnv *env, jclass cls, jboolean enabled)
+{
+    (void) env; (void) cls;
+    atomic_store(&low_latency, enabled ? 1 : 0);
 }
 
 JNIEXPORT jlong JNICALL

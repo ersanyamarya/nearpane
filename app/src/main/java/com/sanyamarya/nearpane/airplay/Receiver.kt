@@ -22,9 +22,11 @@ class Receiver(private val context: Context) : Native.Listener {
     private val registrations = mutableListOf<Registration>()
 
     fun start(): Boolean {
+        val mode = DisplayMode.current(context)
+        Log.i(TAG, "advertising ${mode.width}x${mode.height}@${mode.fps}")
         val port = Native.start(
             name, hardwareAddress(), File(context.filesDir, "pairing.key").path,
-            width = 1920, height = 1080, fps = 60, listener = this,
+            width = mode.width, height = mode.height, fps = mode.fps, listener = this,
         )
         if (port < 0) {
             Log.w(TAG, "native start failed ($port)")

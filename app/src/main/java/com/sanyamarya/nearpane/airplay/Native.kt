@@ -25,6 +25,9 @@ object Native {
 
     @JvmStatic external fun stop()
 
+    /** Lowest latency (fewer buffered frames, more late drops) instead of smooth playback; takes effect per frame. */
+    @JvmStatic external fun setLowLatency(enabled: Boolean)
+
     /** Frames shown since boot; the service compares samples to notice a stalled stream. */
     @JvmStatic external fun framesRendered(): Long
     @JvmStatic external fun setSurface(surface: Surface?)

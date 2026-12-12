@@ -29,6 +29,10 @@
     <string name="settings_button">Settings</string>
     <string name="settings_title">Settings</string>
     <string name="settings_done">Done</string>
+    <string name="latency_button">Lowest latency: %1$s</string>
+    <string name="scaling_button">Video: %1$s</string>
+    <string name="scaling_fit">Fit</string>
+    <string name="scaling_fill">Fill</string>
     <string name="quit_button">Quit Nearpane</string>
     <string name="boot_button">Start on boot: %1$s</string>
     <string name="on">On</string>
