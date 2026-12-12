@@ -6,31 +6,49 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
-import android.os.Handler
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.wifi.WifiManager
+import android.os.BatteryManager
 import android.os.IBinder
-import android.os.Looper
 import com.sanyamarya.nearpane.MainActivity
 import com.sanyamarya.nearpane.Prefs
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/** Keeps the receiver listening while the app is in the background. */
+/**
+ * Keeps the receiver listening while the app is in the background.
+ *
+ * Starting and stopping the receiver blocks (thread joins, NSD round trips), so all of it runs on
+ * [worker], one thread, one job at a time. The main thread only posts to it.
+ */
 class ReceiverService : Service() {
-    private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val worker = ScheduledThreadPoolExecutor(1)
+    private var pendingCheck: ScheduledFuture<*>? = null
     private lateinit var receiver: Receiver
     private lateinit var connectivity: ConnectivityManager
-    private var lastIp: String? = null
+    private var wifiLocks: List<WifiManager.WifiLock> = emptyList()
+
+    /** Address the receiver was last announced on; null while offline. Touched only on [worker]. */
+    private var announcedIp: String? = null
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) {
-            main.post { onNetworkChanged() }
+        override fun onAvailable(network: Network) = scheduleNetworkCheck()
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: android.net.LinkProperties) = scheduleNetworkCheck()
+        override fun onLost(network: Network) {
+            Session.ip.value = null // never show an address that is gone
+            scheduleNetworkCheck()
         }
     }
 
@@ -41,45 +59,82 @@ class ReceiverService : Service() {
 
         Native.discardUntilShown()
         receiver = Receiver(this)
-        lastIp = Receiver.localIp()
-        Session.ip.value = lastIp
-        startReceiver()
+        worker.execute { announceAndStart() }
 
         // Bring the video to the front when the Mac connects while the UI is hidden.
         scope.launch {
             Session.mirroring.collect { active ->
+                updateWifiLock()
                 if (active && !Session.visible) {
                     startActivity(Intent(this@ReceiverService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }
         }
 
+        // Wi-Fi and Ethernet only: a phone's default network may be cellular while Wi-Fi is what matters.
         connectivity = getSystemService(ConnectivityManager::class.java)
-        connectivity.registerDefaultNetworkCallback(networkCallback)
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+            .build()
+        connectivity.registerNetworkCallback(request, networkCallback)
     }
 
-    private fun startReceiver() {
+    /** Folds a burst of network events into one check, a moment after the last one. Safe from any thread. */
+    private fun scheduleNetworkCheck() {
+        synchronized(this) {
+            pendingCheck?.cancel(false)
+            pendingCheck = runCatching { worker.schedule({ onNetworkChanged() }, NetworkPolicy.DEBOUNCE_MS, TimeUnit.MILLISECONDS) }.getOrNull()
+        }
+    }
+
+    /** On [worker]. */
+    private fun announceAndStart() {
+        announcedIp = Receiver.localIp(this)
+        Session.ip.value = announcedIp
         val ok = receiver.start()
         Session.running.value = ok
         Session.startError.value = if (ok) null else "start failed"
     }
 
-    /** Re-announce on the new address after Wi-Fi drops and returns. */
+    /** Re-announce on the new address after Wi-Fi drops and returns. On [worker]. */
     private fun onNetworkChanged() {
-        val ip = Receiver.localIp()
+        val ip = Receiver.localIp(this)
         Session.ip.value = ip
-        if (ip == null || ip == lastIp && Session.running.value) return
-        lastIp = ip
-        receiver.stop()
-        startReceiver()
+        if (ip == null) announcedIp = null
+        if (NetworkPolicy.decide(announcedIp, ip, Session.running.value) == NetworkPolicy.Action.RESTART) {
+            receiver.stop()
+            announceAndStart()
+        }
     }
 
-    /** Re-announce under the current device name, e.g. after the user renames it. */
+    /** Re-announce under the current device name (after a rename) or retry a failed start. On [worker]. */
     private fun restartReceiver() {
         receiver.stop()
         receiver = Receiver(this)
-        startReceiver()
+        announceAndStart()
         getSystemService(NotificationManager::class.java).notify(1, notification())
+    }
+
+    /**
+     * Keeps Wi-Fi out of power save while we must stay reachable: always on a TV, which is plugged in and
+     * idles for hours; on a phone or tablet only while mirroring or charging, to spare the battery.
+     * HIGH_PERF works while the screen is off; LOW_LATENCY only in the foreground with the screen on.
+     * No partial wake lock: incoming packets wake the CPU.
+     */
+    private fun updateWifiLock() {
+        if (wifiLocks.isEmpty()) {
+            val wifi = applicationContext.getSystemService(WifiManager::class.java) ?: return
+            @Suppress("DEPRECATION") // replaced by LOW_LATENCY on API 34+, still the right request before that
+            wifiLocks = listOf(
+                wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "nearpane:idle"),
+                wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "nearpane:mirror"),
+            ).onEach { it.setReferenceCounted(false) }
+        }
+        val isTv = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        val charging = getSystemService(BatteryManager::class.java)?.isCharging == true
+        val want = isTv || Session.mirroring.value || charging
+        wifiLocks.forEach { if (want && !it.isHeld) it.acquire() else if (!want && it.isHeld) it.release() }
     }
 
     private fun notification() = Notification.Builder(this, CHANNEL)
@@ -89,7 +144,7 @@ class ReceiverService : Service() {
         .build()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_RESTART) restartReceiver()
+        if (intent?.action == ACTION_RESTART) worker.execute { restartReceiver() }
         return START_STICKY
     }
 
@@ -98,9 +153,13 @@ class ReceiverService : Service() {
     override fun onDestroy() {
         scope.cancel()
         connectivity.unregisterNetworkCallback(networkCallback)
-        receiver.stop()
+        synchronized(this) { pendingCheck?.cancel(false) }
+        wifiLocks.forEach { if (it.isHeld) it.release() }
         Session.running.value = false
         Session.startError.value = null
+        // Stopping blocks, so finish it on the worker; shutdown() lets that last job run.
+        worker.execute { receiver.stop() }
+        worker.shutdown()
     }
 
     companion object {

@@ -1,14 +1,17 @@
 package com.sanyamarya.nearpane.airplay
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
-import android.os.Build
 import android.util.Log
 import com.sanyamarya.nearpane.Prefs
 import java.io.File
 import java.net.Inet4Address
-import java.net.NetworkInterface
+import java.net.InetAddress
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 /** Runs the AirPlay receiver and announces it on the local network. */
@@ -16,7 +19,7 @@ class Receiver(private val context: Context) : Native.Listener {
     private val name = Prefs.deviceName(context)
 
     private val nsd = context.getSystemService(NsdManager::class.java)
-    private val registrations = mutableListOf<NsdManager.RegistrationListener>()
+    private val registrations = mutableListOf<Registration>()
 
     fun start(): Boolean {
         val port = Native.start(
@@ -33,16 +36,32 @@ class Receiver(private val context: Context) : Native.Listener {
         return true
     }
 
+    /**
+     * Unregisters the services, waits (bounded) until NsdManager has really dropped them so the next
+     * [start] reuses the exact same names, then stops the native receiver. Blocks: never call on the main thread.
+     */
     fun stop() {
-        registrations.forEach { runCatching { nsd.unregisterService(it) } }
+        val pending = registrations.toList()
         registrations.clear()
+        pending.forEach { it.unregister(nsd) }
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(UNREGISTER_TIMEOUT_MS)
+        for (r in pending) {
+            if (!r.done.await(maxOf(0L, deadline - System.nanoTime()), TimeUnit.NANOSECONDS)) {
+                Log.w(TAG, "unregistering ${r.type} timed out")
+            }
+        }
         Native.stop()
         Session.mirroring.value = false
+        Session.clientName.value = null
     }
 
     override fun onMirroring(active: Boolean, width: Int, height: Int) {
         Session.videoSize.value = width to height
         Session.mirroring.value = active
+    }
+
+    override fun onClient(name: String?) {
+        Session.clientName.value = name
     }
 
     private fun register(type: String, serviceName: String, port: Int, txt: ByteArray) {
@@ -52,16 +71,29 @@ class Receiver(private val context: Context) : Native.Listener {
             this.port = port
             parseTxt(txt).forEach { (k, v) -> setAttribute(k, v) }
         }
-        val listener = object : NsdManager.RegistrationListener {
-            override fun onServiceRegistered(i: NsdServiceInfo) = Unit
-            override fun onRegistrationFailed(i: NsdServiceInfo, code: Int) {
-                Log.w(TAG, "registration failed ${i.serviceType} ${i.serviceName}: error $code")
-            }
-            override fun onServiceUnregistered(i: NsdServiceInfo) = Unit
-            override fun onUnregistrationFailed(i: NsdServiceInfo, code: Int) = Unit
+        val registration = Registration(type)
+        registrations += registration
+        nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, registration)
+    }
+
+    /** One NSD registration; [done] opens once it is known to be gone (or never existed). */
+    private class Registration(val type: String) : NsdManager.RegistrationListener {
+        val done = CountDownLatch(1)
+        @Volatile private var failed = false
+
+        fun unregister(nsd: NsdManager) {
+            // Unregistering something that never registered throws, and its callback never comes.
+            if (failed || runCatching { nsd.unregisterService(this) }.isFailure) done.countDown()
         }
-        registrations += listener
-        nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+
+        override fun onServiceRegistered(i: NsdServiceInfo) = Unit
+        override fun onRegistrationFailed(i: NsdServiceInfo, code: Int) {
+            failed = true
+            done.countDown()
+            Log.w(TAG, "registration failed ${i.serviceType} ${i.serviceName}: error $code")
+        }
+        override fun onServiceUnregistered(i: NsdServiceInfo) = done.countDown()
+        override fun onUnregistrationFailed(i: NsdServiceInfo, code: Int) = done.countDown()
     }
 
     /** Random but stable pseudo MAC; it identifies this receiver to the Mac. */
@@ -89,11 +121,30 @@ class Receiver(private val context: Context) : Native.Listener {
             return out
         }
 
-        /** First non-loopback IPv4 address, for the idle screen. */
-        fun localIp(): String? = NetworkInterface.getNetworkInterfaces().asSequence()
-            .filter { it.isUp && !it.isLoopback }
-            .flatMap { it.inetAddresses.asSequence() }
-            .filterIsInstance<Inet4Address>()
-            .firstOrNull()?.hostAddress
+        /** How long [stop] waits for NsdManager to confirm each unregistration. */
+        private const val UNREGISTER_TIMEOUT_MS = 2000L
+
+        /**
+         * First IPv4 address of the first Wi-Fi or Ethernet network, for the idle screen and to detect
+         * network changes. Null when offline. Never throws.
+         */
+        fun localIp(context: Context): String? = runCatching {
+            val cm = context.getSystemService(ConnectivityManager::class.java)
+            @Suppress("DEPRECATION") // allNetworks still lists Wi-Fi when the default network is cellular
+            val networks = listOfNotNull(cm.activeNetwork) + cm.allNetworks
+            networks.firstNotNullOfOrNull { network ->
+                val caps = cm.getNetworkCapabilities(network) ?: return@firstNotNullOfOrNull null
+                val transports = LAN_TRANSPORTS.filter { caps.hasTransport(it) }.toSet()
+                pickLanAddress(cm.getLinkProperties(network)?.linkAddresses.orEmpty().map { it.address }, transports)
+            }
+        }.getOrNull()
+
+        private val LAN_TRANSPORTS = listOf(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.TRANSPORT_ETHERNET)
+
+        /** The first IPv4 address, but only for a network that is Wi-Fi or Ethernet (never cellular, VPN-only or p2p). */
+        internal fun pickLanAddress(addresses: List<InetAddress>, transports: Set<Int>): String? {
+            if (transports.none { it in LAN_TRANSPORTS }) return null
+            return addresses.firstOrNull { it is Inet4Address && !it.isLoopbackAddress && !it.isLinkLocalAddress }?.hostAddress
+        }
     }
 }

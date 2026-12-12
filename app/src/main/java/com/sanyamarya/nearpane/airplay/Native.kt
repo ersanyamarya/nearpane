@@ -8,6 +8,9 @@ object Native {
     interface Listener {
         /** Called from a native thread when the Mac starts or stops sending video; (width, height) is 0 when stopped. */
         fun onMirroring(active: Boolean, width: Int, height: Int)
+
+        /** Called from a native thread when a Mac connects ([name]) or its session ends (null). The newest connection wins. */
+        fun onClient(name: String?)
     }
 
     init {
@@ -27,16 +30,16 @@ object Native {
     private val sinkTexture by lazy { SurfaceTexture(false) } // must stay referenced or the surface is released
     private val sink by lazy { Surface(sinkTexture) }
 
-    private var target: Surface? = null
+    @Volatile private var target: Surface? = null
 
     /** Shows video on [surface], or discards it when null. */
-    @JvmStatic fun display(surface: Surface?) {
+    @JvmStatic @Synchronized fun display(surface: Surface?) {
         target = surface
         setSurface(surface ?: sink)
     }
 
     /** Discards video only if nothing has been set to show it, so it never overrides the UI's surface. */
-    @JvmStatic fun discardUntilShown() {
+    @JvmStatic @Synchronized fun discardUntilShown() {
         if (target == null) display(null)
     }
 
