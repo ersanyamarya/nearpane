@@ -24,6 +24,9 @@ object Native {
     ): Int
 
     @JvmStatic external fun stop()
+
+    /** Frames shown since boot; the service compares samples to notice a stalled stream. */
+    @JvmStatic external fun framesRendered(): Long
     @JvmStatic external fun setSurface(surface: Surface?)
 
     /** Throwaway output used while the UI is hidden, so decoding never stops. */

@@ -1,3 +1,37 @@
 <resources>
     <string name="app_name">Nearpane</string>
+    <string name="wordmark">nearpane</string>
+    <string name="logo_description">Nearpane logo</string>
+
+    <!-- Idle screen -->
+    <string name="hint_connect">On your Mac: Control Center → Screen Mirroring → %1$s</string>
+    <string name="status_starting">Starting…</string>
+    <string name="status_waiting">Waiting for %1$s…</string>
+    <string name="mac_word">Mac</string>
+    <string name="status_offline">Join the same Wi-Fi as your Mac</string>
+    <string name="status_error">Couldn\'t start the receiver</string>
+    <string name="error_hint">Check that Wi-Fi is on, then try again.</string>
+    <string name="retry">Retry</string>
+
+    <!-- Connecting, mirroring, disconnecting -->
+    <string name="status_connecting">Connecting to %1$s…</string>
+    <string name="status_connecting_unknown">Connecting…</string>
+    <string name="status_reconnecting">Reconnecting…</string>
+    <string name="status_disconnected">Disconnected</string>
+    <string name="status_disconnected_detail">%1$s stopped mirroring</string>
+    <string name="status_disconnected_detail_unknown">Mirroring stopped</string>
+    <string name="client_unknown">your Mac</string>
+
+    <!-- Controls -->
+    <string name="name_button">Name: %1$s</string>
+    <string name="name_field_label">Device name</string>
+    <string name="name_saved">Now visible as %1$s</string>
+    <string name="boot_button">Start on boot: %1$s</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="no_network">no network</string>
+
+    <!-- Notification -->
+    <string name="channel_name">Receiver</string>
+    <string name="notification_title">%1$s is listening</string>
 </resources>

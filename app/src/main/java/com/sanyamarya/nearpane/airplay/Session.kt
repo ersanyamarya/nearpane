@@ -1,21 +1,19 @@
 package com.sanyamarya.nearpane.airplay
 
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
-/** Process-wide state shared by the service (writer) and the UI (reader). */
+/**
+ * Process-wide state shared by the service and the receiver (writers, through [dispatch]) and the UI
+ * (reader). All changes go through the pure [reduce], so [state] is always consistent.
+ */
 object Session {
-    val running = MutableStateFlow(false)
-    val mirroring = MutableStateFlow(false)
+    private val _facts = MutableStateFlow(Facts())
+    val facts: StateFlow<Facts> = _facts.asStateFlow()
 
-    /** Size of the mirrored video in pixels; (0, 0) when not mirroring. */
-    val videoSize = MutableStateFlow(0 to 0)
-
-    /** Name of the connected Mac (the newest connection takes over), or null when none. */
-    val clientName = MutableStateFlow<String?>(null)
-    val ip = MutableStateFlow<String?>(null)
-
-    /** Why the receiver could not start, or null when it is fine. */
-    val startError = MutableStateFlow<String?>(null)
+    fun dispatch(event: Event) = _facts.update { reduce(it, event) }
 
     /** True while MainActivity is on screen. */
     @Volatile var visible = false

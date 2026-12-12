@@ -51,17 +51,16 @@ class Receiver(private val context: Context) : Native.Listener {
             }
         }
         Native.stop()
-        Session.mirroring.value = false
-        Session.clientName.value = null
+        Session.dispatch(Event.Client(null))
+        Session.dispatch(Event.Mirroring(false, 0, 0))
     }
 
     override fun onMirroring(active: Boolean, width: Int, height: Int) {
-        Session.videoSize.value = width to height
-        Session.mirroring.value = active
+        Session.dispatch(Event.Mirroring(active, width, height))
     }
 
     override fun onClient(name: String?) {
-        Session.clientName.value = name
+        Session.dispatch(Event.Client(name))
     }
 
     private fun register(type: String, serviceName: String, port: Int, txt: ByteArray) {

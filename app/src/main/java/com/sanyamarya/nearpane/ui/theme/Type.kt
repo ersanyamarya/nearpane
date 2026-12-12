@@ -24,6 +24,13 @@ val Typography = Typography(
         lineHeight = 64.sp,
         letterSpacing = (-1.12).sp,
     ),
+    headlineMedium = TextStyle(
+        fontFamily = Mono,
+        fontWeight = FontWeight.Bold,
+        fontSize = 36.sp,
+        lineHeight = 44.sp,
+        letterSpacing = (-0.72).sp,
+    ),
     titleLarge = TextStyle(
         fontFamily = Mono,
         fontWeight = FontWeight.Bold,
@@ -33,10 +40,17 @@ val Typography = Typography(
     titleMedium = TextStyle(
         fontFamily = Mono,
         fontWeight = FontWeight.Normal,
-        fontSize = 20.sp,
-        lineHeight = 28.sp,
+        fontSize = 24.sp,
+        lineHeight = 32.sp,
     ),
     bodyLarge = TextStyle(
+        fontFamily = Mono,
+        fontWeight = FontWeight.Normal,
+        fontSize = 24.sp,
+        lineHeight = 32.sp,
+    ),
+    // Diagnostics only (the address); everything people need to read is 24sp or larger.
+    bodyMedium = TextStyle(
         fontFamily = Mono,
         fontWeight = FontWeight.Normal,
         fontSize = 20.sp,

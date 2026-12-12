@@ -85,6 +85,9 @@ static int64_t now_us(void)
     return (int64_t) t.tv_sec * 1000000 + t.tv_nsec / 1000;
 }
 
+/* Total frames shown since boot: the UI's heartbeat for "is video still flowing?". Always on. */
+static atomic_long rendered_total;
+
 static struct {
     atomic_int frames_in, frames_out, dropped;
     atomic_int net_ms_sum, net_ms_max, dec_ms_sum, dec_ms_max;
@@ -278,6 +281,7 @@ static void *drain_loop(void *arg)
         ssize_t i = AMediaCodec_dequeueOutputBuffer(d->codec, &info, 10000);
         if (i >= 0) {
             int ms = (int) ((now_us() - st.queued_at[(info.presentationTimeUs / 16666) % 64]) / 1000);
+            atomic_fetch_add(&rendered_total, 1);
             atomic_fetch_add(&st.frames_out, 1);
             atomic_fetch_add(&st.dec_ms_sum, ms);
             stat_max(&st.dec_ms_max, ms);
@@ -639,6 +643,13 @@ Java_com_sanyamarya_nearpane_airplay_Native_setSurface(JNIEnv *env, jclass cls, 
     /* the RAOP thread starts the decoder on the next frame */
     g.start_pending = !g.dec && g.window && g.width;
     pthread_mutex_unlock(&g.lock);
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_sanyamarya_nearpane_airplay_Native_framesRendered(JNIEnv *env, jclass cls)
+{
+    (void) env; (void) cls;
+    return (jlong) atomic_load(&rendered_total);
 }
 
 JNIEXPORT jbyteArray JNICALL

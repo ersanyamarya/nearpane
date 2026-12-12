@@ -15,8 +15,10 @@ import android.net.NetworkRequest
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.IBinder
+import android.os.SystemClock
 import com.sanyamarya.nearpane.MainActivity
 import com.sanyamarya.nearpane.Prefs
+import com.sanyamarya.nearpane.R
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -24,6 +26,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -47,13 +53,13 @@ class ReceiverService : Service() {
         override fun onAvailable(network: Network) = scheduleNetworkCheck()
         override fun onLinkPropertiesChanged(network: Network, linkProperties: android.net.LinkProperties) = scheduleNetworkCheck()
         override fun onLost(network: Network) {
-            Session.ip.value = null // never show an address that is gone
+            Session.dispatch(Event.Ip(null)) // never show an address that is gone
             scheduleNetworkCheck()
         }
     }
 
     override fun onCreate() {
-        val channel = NotificationChannel(CHANNEL, "Receiver", NotificationManager.IMPORTANCE_LOW)
+        val channel = NotificationChannel(CHANNEL, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW)
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
 
@@ -61,12 +67,29 @@ class ReceiverService : Service() {
         receiver = Receiver(this)
         worker.execute { announceAndStart() }
 
-        // Bring the video to the front when the Mac connects while the UI is hidden.
+        // While mirroring: keep Wi-Fi awake, bring the video to the front if the UI is hidden, and watch the
+        // frame count so a frozen stream shows as "Reconnecting".
         scope.launch {
-            Session.mirroring.collect { active ->
+            Session.facts.map { it.mirroring }.distinctUntilChanged().collectLatest { active ->
                 updateWifiLock()
-                if (active && !Session.visible) {
+                if (!active) return@collectLatest
+                if (!Session.visible) {
                     startActivity(Intent(this@ReceiverService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+                val detector = StallDetector()
+                detector.reset(SystemClock.elapsedRealtime())
+                while (true) {
+                    delay(HEARTBEAT_MS)
+                    detector.poll(Native.framesRendered(), SystemClock.elapsedRealtime())?.let(Session::dispatch)
+                }
+            }
+        }
+        // "Disconnected" is a short message, then back to Ready.
+        scope.launch {
+            Session.facts.map { it.disconnected }.distinctUntilChanged().collectLatest { disconnected ->
+                if (disconnected) {
+                    delay(DISCONNECTED_MS)
+                    Session.dispatch(Event.DisconnectedElapsed)
                 }
             }
         }
@@ -91,18 +114,19 @@ class ReceiverService : Service() {
     /** On [worker]. */
     private fun announceAndStart() {
         announcedIp = Receiver.localIp(this)
-        Session.ip.value = announcedIp
+        Session.dispatch(Event.Name(Prefs.deviceName(this)))
+        Session.dispatch(Event.Ip(announcedIp))
         val ok = receiver.start()
-        Session.running.value = ok
-        Session.startError.value = if (ok) null else "start failed"
+        Session.dispatch(Event.StartError(if (ok) null else "start failed"))
+        Session.dispatch(Event.Running(ok))
     }
 
     /** Re-announce on the new address after Wi-Fi drops and returns. On [worker]. */
     private fun onNetworkChanged() {
         val ip = Receiver.localIp(this)
-        Session.ip.value = ip
+        Session.dispatch(Event.Ip(ip))
         if (ip == null) announcedIp = null
-        if (NetworkPolicy.decide(announcedIp, ip, Session.running.value) == NetworkPolicy.Action.RESTART) {
+        if (NetworkPolicy.decide(announcedIp, ip, Session.facts.value.running) == NetworkPolicy.Action.RESTART) {
             receiver.stop()
             announceAndStart()
         }
@@ -133,13 +157,13 @@ class ReceiverService : Service() {
         }
         val isTv = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
         val charging = getSystemService(BatteryManager::class.java)?.isCharging == true
-        val want = isTv || Session.mirroring.value || charging
+        val want = isTv || Session.facts.value.mirroring || charging
         wifiLocks.forEach { if (want && !it.isHeld) it.acquire() else if (!want && it.isHeld) it.release() }
     }
 
     private fun notification() = Notification.Builder(this, CHANNEL)
         .setSmallIcon(applicationInfo.icon)
-        .setContentTitle("${Prefs.deviceName(this)} is listening")
+        .setContentTitle(getString(R.string.notification_title, Prefs.deviceName(this)))
         .setOngoing(true)
         .build()
 
@@ -155,8 +179,8 @@ class ReceiverService : Service() {
         connectivity.unregisterNetworkCallback(networkCallback)
         synchronized(this) { pendingCheck?.cancel(false) }
         wifiLocks.forEach { if (it.isHeld) it.release() }
-        Session.running.value = false
-        Session.startError.value = null
+        Session.dispatch(Event.StartError(null))
+        Session.dispatch(Event.Running(false))
         // Stopping blocks, so finish it on the worker; shutdown() lets that last job run.
         worker.execute { receiver.stop() }
         worker.shutdown()
@@ -164,6 +188,7 @@ class ReceiverService : Service() {
 
     companion object {
         private const val CHANNEL = "receiver"
+        private const val HEARTBEAT_MS = 500L
         private const val ACTION_RESTART = "com.sanyamarya.nearpane.RESTART"
 
         fun start(context: Context) {
