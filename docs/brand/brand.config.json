@@ -1,0 +1,12 @@
+{
+  "accentName": false,
+  "colors": {
+    "accent": "accent",
+    "ink": "ink",
+    "secondary": "secondary",
+    "tertiary": "outline"
+  },
+  "font": "mono",
+  "mark": "mark.svg",
+  "name": "nearpane"
+}

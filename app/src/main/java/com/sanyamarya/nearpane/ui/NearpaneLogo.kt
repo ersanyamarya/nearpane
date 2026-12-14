@@ -17,7 +17,7 @@ import com.sanyamarya.nearpane.ui.theme.Ink
 import com.sanyamarya.nearpane.ui.theme.Mint
 import com.sanyamarya.nearpane.ui.theme.Yellow
 
-/** The two-screen mark from docs/assets/logo.svg: yellow behind, mint in front, ink outlines. */
+/** The two-screen mark from docs/brand/mark.svg: yellow behind, mint in front, ink outlines. */
 @Composable
 fun NearpaneLogo(modifier: Modifier = Modifier, size: Dp = 120.dp, contentDescription: String? = null) {
     val semantic = if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier

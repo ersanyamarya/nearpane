@@ -28,6 +28,8 @@ Nearpane is an Android TV app (Kotlin + Compose for TV + NDK C) that acts as a w
 ## Commands
 
 ```bash
+pnpm install && pnpm brand       # redraw docs/brand/*, the banner, icons, splash and Play images from docs/brand/mark.svg
+pnpm brand:check                 # fail if a generated brand file drifts from the mark
 ./gradlew assembleDebug          # build debug APK
 ./gradlew installDebug           # install on connected device/emulator (use an Android TV emulator)
 ./gradlew lint                   # Android lint

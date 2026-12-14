@@ -1,0 +1,19 @@
+{
+  "targets": {
+    "banner": [
+      {
+        "height": 360,
+        "layout": "left",
+        "out": "app/src/main/res/drawable-xhdpi/banner.png",
+        "width": 640,
+        "size": 0.47
+      },
+      {
+        "height": 500,
+        "out": "docs/assets/store/feature-graphic-1024x500.png",
+        "tagline": "Your Mac, on any Android screen",
+        "width": 1024
+      }
+    ]
+  }
+}

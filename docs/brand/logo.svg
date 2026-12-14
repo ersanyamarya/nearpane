@@ -1,0 +1,7 @@
+<svg height="512" width="512" viewBox="32 32 192 192" xmlns="http://www.w3.org/2000/svg">
+	<title>Nearpane mark: two overlapping screens, yellow behind and mint in front, outlined</title>
+	<rect fill="#111111" height="152" rx="40" width="152" x="32" y="32" />
+	<rect fill="#FFD60A" height="120" rx="24" width="120" x="48" y="48" />
+	<rect fill="#111111" height="152" rx="40" width="152" x="72" y="72" />
+	<rect fill="#2BD9A0" height="120" rx="24" width="120" x="88" y="88" />
+</svg>

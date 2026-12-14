@@ -12,9 +12,10 @@ Nearpane turns an Android phone, tablet, or TV into a wireless display for your 
 
 The mark is two overlapping rounded screens: a yellow screen behind and a mint screen in front, both outlined in ink. It reads as one screen mirroring to another.
 
-- **Source file:** [`docs/assets/logo.svg`](assets/logo.svg)
+- **Source file:** [`docs/brand/mark.svg`](brand/mark.svg), the one hand-made logo file. It has three colours as flat fills (the outline is a filled shape, not a stroke): the yellow screen is the accent, the mint screen the secondary and the outline the tertiary, named in [`brand.config.json`](brand/brand.config.json) and coloured by `ui-libs/design-tokens/src/tokens.json`.
+- **Generated:** `pnpm brand` writes `docs/brand/logo.svg`, `lockup.svg` and `wordmark.svg`, the TV banner and the Play feature graphic (the `banner` target in the root `brand.config.json`), and `scripts/export-android-assets.mjs` writes the launcher icons, the splash images and the Play icon. Never edit those files or keep another copy of the logo.
 - **Canvas:** cropped tight to the artwork, `viewBox="32 32 192 192"`, no background.
-- **Corner radius:** 32 units on a 256 grid (the stroke is 16 units).
+- **Corner radius:** 32 units on a 256 grid for the outline's outer edge (the outline is 16 units thick).
 - **Clear space:** keep at least 25% of the mark's width free on every side.
 - **Minimum size:** 32px. Below that, use the mark alone without the wordmark, and check that the 16-unit outline still reads.
 
