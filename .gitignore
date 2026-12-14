@@ -18,8 +18,10 @@ local.properties
 # fetched by scripts/setup-deps.sh
 /app/src/main/cpp/third_party/
 
-scripts/image-gen-tools/node_modules/
 keystore.properties
 
 # trail's regenerable index
 .trail/cache/
+
+# Brand tooling (pnpm brand)
+/node_modules/

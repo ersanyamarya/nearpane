@@ -1,0 +1,6 @@
+{
+  "exclude": ["tools/image-gen-tools/assets/source/**"],
+  "paths": ["scripts/lib/help.mjs", "scripts/sync-from-stack.mjs", "tools/image-gen-tools"],
+  "replace": { "@gentlemans-stack/": "@nearpane/" },
+  "stack": "../gentlemans-stack"
+}

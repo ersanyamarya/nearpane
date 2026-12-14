@@ -1,0 +1,17 @@
+{
+  "name": "nearpane-brand",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "brand": "node tools/image-gen-tools/brand.ts && node scripts/export-android-assets.mjs",
+    "brand:check": "node tools/image-gen-tools/brand.ts --check"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "opentype.js": "catalog:",
+    "playwright-core": "catalog:",
+    "sharp": "catalog:",
+    "zod": "catalog:"
+  }
+}

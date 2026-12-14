@@ -1,0 +1,13 @@
+{
+  "name": "@nearpane/image-gen-tools",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "opentype.js": "catalog:",
+    "playwright-core": "catalog:",
+    "sharp": "catalog:",
+    "zod": "catalog:"
+  }
+}

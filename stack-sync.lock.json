@@ -1,0 +1,193 @@
+{
+	"files": {
+		"scripts/lib/help.mjs": {
+			"source": "81b61288c57b72a0e5aa9382abb9899f370697afe817df37c7d8b4784a811f5d",
+			"written": "81b61288c57b72a0e5aa9382abb9899f370697afe817df37c7d8b4784a811f5d"
+		},
+		"scripts/sync-from-stack.mjs": {
+			"source": "9b67ec1774446c977ac92dcdcc06d2ca56a92bb8e26dffaa94626f023a1d2504",
+			"written": "9b67ec1774446c977ac92dcdcc06d2ca56a92bb8e26dffaa94626f023a1d2504"
+		},
+		"tools/image-gen-tools/.gitignore": {
+			"source": "4475da3ea657f03231ca2995cef513ddb870ed5c8948e542da4954890c2e1e8d",
+			"written": "4475da3ea657f03231ca2995cef513ddb870ed5c8948e542da4954890c2e1e8d"
+		},
+		"tools/image-gen-tools/assets/devices.json": {
+			"source": "9cc7406a9b063465c82a09df484ca4ea24c62ae74bcab12c3ad3b41957005386",
+			"written": "9cc7406a9b063465c82a09df484ca4ea24c62ae74bcab12c3ad3b41957005386"
+		},
+		"tools/image-gen-tools/assets/duo-closed-screen.png": {
+			"source": "b916defca70a9279121132da234bf2ad0048713497a02eabc96a28ac2ba98dee",
+			"written": "b916defca70a9279121132da234bf2ad0048713497a02eabc96a28ac2ba98dee"
+		},
+		"tools/image-gen-tools/assets/duo-closed.png": {
+			"source": "82cfe0b57ddb90897d547985961168eff1e1778384625eb7c0621bfd52fc7b34",
+			"written": "82cfe0b57ddb90897d547985961168eff1e1778384625eb7c0621bfd52fc7b34"
+		},
+		"tools/image-gen-tools/assets/duo-open-screen.png": {
+			"source": "c1d463d2921a32ed0aaf5b936b609fdf13b7e1676fc0e14eee45107bc20a8ef7",
+			"written": "c1d463d2921a32ed0aaf5b936b609fdf13b7e1676fc0e14eee45107bc20a8ef7"
+		},
+		"tools/image-gen-tools/assets/duo-open.png": {
+			"source": "727970361a9aa9dcf1b5d5fab280fc58d304aba8fa3fb8e5aea6aa57d3d76a74",
+			"written": "727970361a9aa9dcf1b5d5fab280fc58d304aba8fa3fb8e5aea6aa57d3d76a74"
+		},
+		"tools/image-gen-tools/assets/ipad-screen.png": {
+			"source": "eef3950688840ea2f5fdd5bb62d2215f88181517e3ec8d705342c44f99e81484",
+			"written": "eef3950688840ea2f5fdd5bb62d2215f88181517e3ec8d705342c44f99e81484"
+		},
+		"tools/image-gen-tools/assets/ipad.png": {
+			"source": "64ff11d6f1b7108129d21598f4283c7bd74402f810143a4d15b1a5b095f313a3",
+			"written": "64ff11d6f1b7108129d21598f4283c7bd74402f810143a4d15b1a5b095f313a3"
+		},
+		"tools/image-gen-tools/assets/iphone-screen.png": {
+			"source": "14fc679c33104589b0f462dbcc15ad765ce0a851e3b1daa3c20766a96d6b623a",
+			"written": "14fc679c33104589b0f462dbcc15ad765ce0a851e3b1daa3c20766a96d6b623a"
+		},
+		"tools/image-gen-tools/assets/iphone.png": {
+			"source": "64cfab48b6c9e16332eba5ce2b349736ee2ada17dc3fd0e6c165f513186f8732",
+			"written": "64cfab48b6c9e16332eba5ce2b349736ee2ada17dc3fd0e6c165f513186f8732"
+		},
+		"tools/image-gen-tools/brand.ts": {
+			"source": "fd09d9990721810e90bf9b30af7c2fd7ba7ed69602285013224d696dbd2c6347",
+			"written": "fd09d9990721810e90bf9b30af7c2fd7ba7ed69602285013224d696dbd2c6347"
+		},
+		"tools/image-gen-tools/capture.ts": {
+			"source": "26906cb2a46e1c971c0e2b6392ef2a9dfcc90064a6eb61add5ed421c74f23aa0",
+			"written": "26906cb2a46e1c971c0e2b6392ef2a9dfcc90064a6eb61add5ed421c74f23aa0"
+		},
+		"tools/image-gen-tools/cut-devices.ts": {
+			"source": "f10ba2a63109bd6bec88ed0d704c7e093a02c3f74d6fd75ff62c79ce798660f0",
+			"written": "f10ba2a63109bd6bec88ed0d704c7e093a02c3f74d6fd75ff62c79ce798660f0"
+		},
+		"tools/image-gen-tools/flutter/generate-brand-icons.mjs": {
+			"source": "cc799b2af2d3916ef94722bfafeb7e5d2a13c2904c9f24771c7f33656df6d389",
+			"written": "cc799b2af2d3916ef94722bfafeb7e5d2a13c2904c9f24771c7f33656df6d389"
+		},
+		"tools/image-gen-tools/lib/banner.ts": {
+			"source": "2d4371cd6a79bb2df35cdbea9c1ca2f6cd0501f3df943d8d4ad1d2ebc428da54",
+			"written": "2d4371cd6a79bb2df35cdbea9c1ca2f6cd0501f3df943d8d4ad1d2ebc428da54"
+		},
+		"tools/image-gen-tools/lib/brand/banner.ts": {
+			"source": "9ad6224116a0d7ca4de46d8b0db29b3d69679bca14e7eddc7f7944599d62ab9e",
+			"written": "9ad6224116a0d7ca4de46d8b0db29b3d69679bca14e7eddc7f7944599d62ab9e"
+		},
+		"tools/image-gen-tools/lib/brand/config.ts": {
+			"source": "fcb8fb06ec4e70de4fccc8cb556bb05c489eaa2756879dfffeff465beba85e5d",
+			"written": "fcb8fb06ec4e70de4fccc8cb556bb05c489eaa2756879dfffeff465beba85e5d"
+		},
+		"tools/image-gen-tools/lib/brand/favicons.ts": {
+			"source": "7238ecd55adc3df1883c86ac226428299a037d7119f993118485b220f44f84e6",
+			"written": "7238ecd55adc3df1883c86ac226428299a037d7119f993118485b220f44f84e6"
+		},
+		"tools/image-gen-tools/lib/brand/identity.ts": {
+			"source": "078312d1cbd6ba3cb1469e449561f5c6786d1317ab0defb65520b23f873e08cf",
+			"written": "078312d1cbd6ba3cb1469e449561f5c6786d1317ab0defb65520b23f873e08cf"
+		},
+		"tools/image-gen-tools/lib/brand/lockup.ts": {
+			"source": "5ec3b3887f65cd84c239b807e9e411cf07728ebc03fb5b312e27ab2c3d074f5c",
+			"written": "5ec3b3887f65cd84c239b807e9e411cf07728ebc03fb5b312e27ab2c3d074f5c"
+		},
+		"tools/image-gen-tools/lib/brand/mark.ts": {
+			"source": "5a36d7b4137ea0d155de31470f02d2777ef3460efe2798969810829eb9f5842b",
+			"written": "5a36d7b4137ea0d155de31470f02d2777ef3460efe2798969810829eb9f5842b"
+		},
+		"tools/image-gen-tools/lib/brand/react.ts": {
+			"source": "e97ed7cc1f9b16781e2c0fe604f0b449b62bb89f693e6c355c07cd6c39ddb433",
+			"written": "e97ed7cc1f9b16781e2c0fe604f0b449b62bb89f693e6c355c07cd6c39ddb433"
+		},
+		"tools/image-gen-tools/lib/brand/share-card.ts": {
+			"source": "45de8b274facc8a0d22cafec4440c98a371ada327f640c33934165b9db3e130e",
+			"written": "45de8b274facc8a0d22cafec4440c98a371ada327f640c33934165b9db3e130e"
+		},
+		"tools/image-gen-tools/lib/brand/targets.ts": {
+			"source": "62587996ecc43db80056feaf2cd26ea9c3c672c82e97030412314a0aa3c66a20",
+			"written": "62587996ecc43db80056feaf2cd26ea9c3c672c82e97030412314a0aa3c66a20"
+		},
+		"tools/image-gen-tools/lib/brand/types.ts": {
+			"source": "a67b84ca15f95c388816996310996f07b17362725d96a2ebac89367da8df9192",
+			"written": "a67b84ca15f95c388816996310996f07b17362725d96a2ebac89367da8df9192"
+		},
+		"tools/image-gen-tools/lib/captures.ts": {
+			"source": "504e1c9fa08e4b391a4b68cca99bd7c1c584dfd2793be8cdd39b983f17aa8bd3",
+			"written": "504e1c9fa08e4b391a4b68cca99bd7c1c584dfd2793be8cdd39b983f17aa8bd3"
+		},
+		"tools/image-gen-tools/lib/cli.ts": {
+			"source": "ba99e846be3122661c9910f24a73389d984470c2bb13dfe8f66ead996dc5b46d",
+			"written": "ba99e846be3122661c9910f24a73389d984470c2bb13dfe8f66ead996dc5b46d"
+		},
+		"tools/image-gen-tools/lib/config.ts": {
+			"source": "269617a1178270468f41f849d41b04500790c720152352ad6d0994b82fdd7f99",
+			"written": "269617a1178270468f41f849d41b04500790c720152352ad6d0994b82fdd7f99"
+		},
+		"tools/image-gen-tools/lib/context.ts": {
+			"source": "c2f3d4e649383e90875d70093ba0926e7a76456cc3bd1163f54c9fe243da91bc",
+			"written": "c2f3d4e649383e90875d70093ba0926e7a76456cc3bd1163f54c9fe243da91bc"
+		},
+		"tools/image-gen-tools/lib/device-frame.ts": {
+			"source": "7a8d6f5d8e22d58c0ef16a2af31d98b6d770ab5745d734a8d7f2feced54d516d",
+			"written": "7a8d6f5d8e22d58c0ef16a2af31d98b6d770ab5745d734a8d7f2feced54d516d"
+		},
+		"tools/image-gen-tools/lib/header.ts": {
+			"source": "8daca114ee2e49ac3856ab998f1089a6255d39ce6198e90e92f2dc15014aea80",
+			"written": "8daca114ee2e49ac3856ab998f1089a6255d39ce6198e90e92f2dc15014aea80"
+		},
+		"tools/image-gen-tools/lib/mac-window.ts": {
+			"source": "d6418ccd3a7912d78689577d4fac51e0fdc1ca4f4f35862c2cffd701c2ea01ed",
+			"written": "d6418ccd3a7912d78689577d4fac51e0fdc1ca4f4f35862c2cffd701c2ea01ed"
+		},
+		"tools/image-gen-tools/lib/opentype.d.ts": {
+			"source": "880d72c29eeeeaf0a789466429a9a031832f9f6656b6de525ed917e43551ac7a",
+			"written": "880d72c29eeeeaf0a789466429a9a031832f9f6656b6de525ed917e43551ac7a"
+		},
+		"tools/image-gen-tools/lib/render.ts": {
+			"source": "9b48d30ef3a74e7dbfd8e96916a91f3a0d8f8340343b4b760f6745e2610e0ed6",
+			"written": "9b48d30ef3a74e7dbfd8e96916a91f3a0d8f8340343b4b760f6745e2610e0ed6"
+		},
+		"tools/image-gen-tools/lib/simulator.ts": {
+			"source": "163ef591c216cfde5eae0e2ae274d424dd7674aaaf0a30adde3294b645e60db2",
+			"written": "163ef591c216cfde5eae0e2ae274d424dd7674aaaf0a30adde3294b645e60db2"
+		},
+		"tools/image-gen-tools/lib/store-design.ts": {
+			"source": "99c9d1d5510c948c3afe61df3a93aa7a774555b3595dca0f368044adf273a4b7",
+			"written": "99c9d1d5510c948c3afe61df3a93aa7a774555b3595dca0f368044adf273a4b7"
+		},
+		"tools/image-gen-tools/lib/tokens.ts": {
+			"source": "240f862d9e4b892ea3595284faffe95ed8fa3304f7faa4673562c0064131db76",
+			"written": "240f862d9e4b892ea3595284faffe95ed8fa3304f7faa4673562c0064131db76"
+		},
+		"tools/image-gen-tools/lib/youtube.ts": {
+			"source": "6222e2d7a4315517aa5ab894007a40b560d887f7a269efb3cce6049b193b3040",
+			"written": "6222e2d7a4315517aa5ab894007a40b560d887f7a269efb3cce6049b193b3040"
+		},
+		"tools/image-gen-tools/package.json": {
+			"source": "15d3a7912d0eae527aaa91fc3a667ce4d38720de408fea4b4ccfbbe6456a2f1c",
+			"written": "15d3a7912d0eae527aaa91fc3a667ce4d38720de408fea4b4ccfbbe6456a2f1c"
+		},
+		"tools/image-gen-tools/project.json": {
+			"source": "467d500b01d72b483478da1ff8fefe15ee30b9144dbf9b8d8b7205d5424f59e3",
+			"written": "467d500b01d72b483478da1ff8fefe15ee30b9144dbf9b8d8b7205d5424f59e3"
+		},
+		"tools/image-gen-tools/README.md": {
+			"source": "4329d2833eabf33339ef195123c90b75171e864f3aa3d73dcfa618fad279e3cc",
+			"written": "4329d2833eabf33339ef195123c90b75171e864f3aa3d73dcfa618fad279e3cc"
+		},
+		"tools/image-gen-tools/store.ts": {
+			"source": "676976f2cf2fecac2521978a5f41fcdcd3a50b5ea98b2fcd02460ac347387153",
+			"written": "676976f2cf2fecac2521978a5f41fcdcd3a50b5ea98b2fcd02460ac347387153"
+		},
+		"tools/image-gen-tools/tsconfig.json": {
+			"source": "39954d8bce8eb9a81488836a477b3cc4738d582884a8b49d46a1ec15fdd194cd",
+			"written": "39954d8bce8eb9a81488836a477b3cc4738d582884a8b49d46a1ec15fdd194cd"
+		},
+		"tools/image-gen-tools/website.ts": {
+			"source": "8e250d590209f93080a87aefcf14c6bf6e93918fa114eff50a86e8919403716d",
+			"written": "8e250d590209f93080a87aefcf14c6bf6e93918fa114eff50a86e8919403716d"
+		},
+		"tools/image-gen-tools/youtube.ts": {
+			"source": "5692f0776a8d519853813422e1f9d85d73a25e791f55564a7fd4b043129a74f7",
+			"written": "5692f0776a8d519853813422e1f9d85d73a25e791f55564a7fd4b043129a74f7"
+		}
+	},
+	"stackCommit": "8c12736c292243d36df8388844522d8941d3668a"
+}

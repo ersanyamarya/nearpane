@@ -1,0 +1,67 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "image-gen-tools",
+  "projectType": "application",
+  "sourceRoot": "tools/image-gen-tools",
+  "tags": ["type:tool"],
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "{workspaceRoot}/tsconfig.base.json"],
+      "options": {
+        "command": "tsc --noEmit -p tsconfig.json",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "install-browser": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "playwright-core install chromium",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "capture": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node capture.ts {args}",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "store": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node store.ts {args}",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "brand": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node brand.ts {args}",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "website": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node website.ts {args}",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "cut-devices": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node cut-devices.ts {args}",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "youtube": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node youtube.ts {args}",
+        "cwd": "{projectRoot}"
+      }
+    }
+  }
+}
