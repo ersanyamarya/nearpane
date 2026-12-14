@@ -8,6 +8,7 @@
     "opentype.js": "catalog:",
     "playwright-core": "catalog:",
     "sharp": "catalog:",
+    "vitest": "catalog:",
     "zod": "catalog:"
   }
 }

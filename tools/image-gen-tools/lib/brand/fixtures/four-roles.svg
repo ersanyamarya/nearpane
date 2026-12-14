@@ -1,0 +1,12 @@
+<svg viewBox="-10 -10 120 120" xmlns="http://www.w3.org/2000/svg">
+	<title>Four roles</title>
+	<!-- A comment the parser skips -->
+	<g fill="#0000FF" transform="translate(50 50) rotate(45)">
+		<rect height="40" rx="6" ry="10" width="40" x="-20" y="-20" />
+	</g>
+	<circle cx="20" cy="80" fill="lime" r="15" />
+	<ellipse cx="80" cy="20" fill="#00ff00" rx="18" ry="9" />
+	<polygon fill="red" points="0,0 30,0 15,25" />
+	<path d="M60 60h30v30H60zM68 68v14h14V68z" fill="black" fill-rule="evenodd" />
+	<path d="M0 100Q10 90 20 100T40 100S55 90 60 100C65 110 70 110 75 100l5 0" fill="#000" />
+</svg>

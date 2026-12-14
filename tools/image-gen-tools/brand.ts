@@ -1,6 +1,7 @@
 /**
  * `pnpm brand`: draws every brand file from docs/brand/mark.svg. It writes docs/brand/logo.svg and lockup.svg, then finds each
- * `brand.config.json` in the repo and runs the targets it lists (favicons, shareCard, react, storybook, apiDocs, flutter).
+ * `brand.config.json` in the repo and runs the targets it lists (favicons, shareCard, react, storybook, apiDocs, flutter,
+ * flutterMark, composeMark).
  *
  * Usage: pnpm brand [--check] [--skip-flutter]
  *   --check         write nothing; fail if a generated text file differs from the file on disk (images are not compared)
@@ -16,7 +17,9 @@ import { logoSvg } from "./lib/brand/mark.ts";
 import {
 	apiDocs as buildApiDocs,
 	banner as buildBanner,
+	composeMark as buildComposeMark,
 	favicons as buildFavicons,
+	flutterMark as buildFlutterMark,
 	react as buildReact,
 	shareCard as buildShareCard,
 	storybook as buildStorybook,
@@ -31,14 +34,16 @@ const lockup = buildLockup(identity);
 const flutterConfigs: string[] = [];
 const jobs = findConsumers(REPO_ROOT).flatMap(({ config, dir }) => {
 	const ctx = { dir, identity, lockup, repoRoot: REPO_ROOT };
-	const { apiDocs, banner, favicons, flutter, react, shareCard, storybook } = config.targets;
+	const { apiDocs, banner, composeMark, favicons, flutter, flutterMark, react, shareCard, storybook } = config.targets;
 	if (flutter) {
 		flutterConfigs.push(path.join(dir, flutter.config));
 	}
 	return [
 		apiDocs && buildApiDocs(ctx, apiDocs),
 		banner && buildBanner(ctx, banner),
+		composeMark && buildComposeMark(ctx, composeMark),
 		favicons && buildFavicons(ctx, favicons),
+		flutterMark && buildFlutterMark(ctx, flutterMark),
 		react && buildReact(ctx, react),
 		shareCard && buildShareCard(ctx, shareCard),
 		storybook && buildStorybook(ctx, storybook),

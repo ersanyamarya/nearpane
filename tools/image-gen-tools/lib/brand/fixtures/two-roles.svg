@@ -1,0 +1,5 @@
+<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+	<title>Two roles</title>
+	<rect fill="#000000" height="48" rx="12" width="48" x="8" y="8" />
+	<path d="M20 32a12 12 0 1 0 24 0a12 12 0 1 0-24 0z" fill="#FF0000" />
+</svg>

@@ -6,6 +6,8 @@ favicons, share card and screenshots. The brand files (logo, favicons, icons, sh
 `pnpm brand`, described in [brand and logo](../../docs/brand.md). Every image is HTML/CSS rendered in Playwright's Chromium (or resized with `sharp`),
 so re-run a command after a UI or brand change.
 
+The brand command's `flutterMark` and `composeMark` targets write the mark as source code. `flutterMark` takes `{ "name": "BrandMark", "out": "lib/ui/brand_mark.g.dart" }`: the class name and a path ending in `.g.dart`. `composeMark` takes `{ "name": "brandMark", "out": "app/src/main/java/.../BrandMark.kt", "package": "com.example.ui" }`: a lowerCamel function name, a `.kt` path and a Kotlin package. Both take one colour parameter per role the mark uses.
+
 ## API
 
 This package exports no library API. It is a CLI; its commands are under [Commands](#commands). The tool is an Nx project in `tools/image-gen-tools` and runs as plain

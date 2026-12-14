@@ -6,6 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { bannerOptions } from "./banner.ts";
+import { composeMarkOptions } from "./compose-mark.ts";
+import { flutterMarkOptions } from "./flutter-mark.ts";
 import { BRAND_DIR } from "./identity.ts";
 import { shareCardOptions } from "./share-card.ts";
 
@@ -16,8 +18,10 @@ export const consumerSchema = z.strictObject({
 	targets: z.strictObject({
 		apiDocs: out.optional(),
 		banner: z.union([bannerOptions, z.array(bannerOptions).min(1)]).optional(),
+		composeMark: composeMarkOptions.optional(),
 		favicons: dir.optional(),
 		flutter: z.strictObject({ config: z.string().min(1) }).optional(),
+		flutterMark: flutterMarkOptions.optional(),
 		react: out.optional(),
 		shareCard: shareCardOptions.optional(),
 		storybook: dir.optional(),

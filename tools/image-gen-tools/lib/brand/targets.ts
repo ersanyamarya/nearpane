@@ -2,7 +2,11 @@
 import path from "node:path";
 import type { BannerOptions } from "./banner.ts";
 import { bannerPng } from "./banner.ts";
+import type { ComposeMarkOptions } from "./compose-mark.ts";
+import { composeMarkKotlin } from "./compose-mark.ts";
 import { faviconOutputs } from "./favicons.ts";
+import type { FlutterMarkOptions } from "./flutter-mark.ts";
+import { flutterMarkDart } from "./flutter-mark.ts";
 import { tokenFont } from "./identity.ts";
 import { lockupSvg } from "./lockup.ts";
 import { logoComponents } from "./react.ts";
@@ -38,6 +42,22 @@ export const banner = async (ctx: TargetContext, options: BannerOptions | readon
 
 export const react = (ctx: TargetContext, options: { out: string }): readonly Output[] => [
 	{ data: logoComponents(ctx.lockup), file: path.join(ctx.dir, options.out) },
+];
+
+/** A Flutter widget that paints the mark, one `Color` parameter per colour role. */
+export const flutterMark = (ctx: TargetContext, options: FlutterMarkOptions): readonly Output[] => [
+	{
+		data: flutterMarkDart({ label: ctx.identity.name, mark: ctx.identity.mark, name: options.name }),
+		file: path.join(ctx.dir, options.out),
+	},
+];
+
+/** A Compose `ImageVector` of the mark, one `Color` parameter per colour role. */
+export const composeMark = (ctx: TargetContext, options: ComposeMarkOptions): readonly Output[] => [
+	{
+		data: composeMarkKotlin({ mark: ctx.identity.mark, name: options.name, package: options.package }),
+		file: path.join(ctx.dir, options.out),
+	},
 ];
 
 /** A `data:` URI of the favicon, for HTML a service serves without a static folder (the API reference page). */
