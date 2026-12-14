@@ -10,12 +10,16 @@ export const BRAND = {
   ink: '#111111',
   mint: '#2BD9A0',
   yellow: '#FFD60A',
-  fontsHref: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&display=swap',
   fontMono: "'JetBrains Mono', Menlo, monospace",
   wordmark: 'nearpane',
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+/** The JetBrains Mono the app itself bundles (OFL), embedded as base64 so a render never reaches for a hosted font. */
+const FONT_FILE = path.resolve(here, '../../../app/src/main/res/font/jetbrains_mono_bold.ttf');
+export const fontFaces = (): string =>
+  `@font-face{font-family:'JetBrains Mono';font-weight:700;src:url(data:font/ttf;base64,${fs.readFileSync(FONT_FILE).toString('base64')}) format('truetype')}`;
+
 export const LOGO_SVG = path.resolve(here, '../../../docs/assets/logo.svg');
 
 /** The SVG's inner markup, so it can be embedded in another page at any size. */

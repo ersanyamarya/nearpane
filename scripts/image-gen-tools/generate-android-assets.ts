@@ -7,7 +7,7 @@
  */
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BRAND, markInner } from './lib/brand.ts';
+import { BRAND, fontFaces, markInner } from './lib/brand.ts';
 import { type Job, renderAll } from './lib/render.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -68,5 +68,5 @@ const storeJobs: Job[] = [
   },
 ];
 
-await renderAll(jobs, RES, BRAND.fontsHref);
-await renderAll(storeJobs, STORE, BRAND.fontsHref);
+await renderAll(jobs, RES, fontFaces());
+await renderAll(storeJobs, STORE, fontFaces());

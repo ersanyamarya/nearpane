@@ -18,13 +18,12 @@ export type Job = {
   readonly scale?: number;
 };
 
-export const page = (body: string, fontsHref: string): string => `<!doctype html>
+export const page = (body: string, fontFaces: string): string => `<!doctype html>
 <html><head><meta charset="utf-8">
-${fontsHref ? `<link rel="stylesheet" href="${fontsHref}">` : ''}
-<style>html,body{margin:0;background:transparent}</style></head>
+<style>${fontFaces}html,body{margin:0;background:transparent}</style></head>
 <body>${body}</body></html>`;
 
-export const renderAll = async (jobs: readonly Job[], root: string, fontsHref: string): Promise<void> => {
+export const renderAll = async (jobs: readonly Job[], root: string, fontFaces: string): Promise<void> => {
   const browser = await chromium.launch();
   try {
     for (const job of jobs) {
@@ -35,7 +34,7 @@ export const renderAll = async (jobs: readonly Job[], root: string, fontsHref: s
         deviceScaleFactor: job.scale ?? 1,
       });
       const tab = await context.newPage();
-      await tab.setContent(page(job.body, fontsHref), { waitUntil: 'load' });
+      await tab.setContent(page(job.body, fontFaces), { waitUntil: 'load' });
       await tab.evaluate(() => document.fonts.ready);
       await tab.screenshot({ path: target, omitBackground: true, clip: { x: 0, y: 0, width: job.width, height: job.height } });
       await context.close();
