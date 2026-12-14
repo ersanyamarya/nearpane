@@ -14,6 +14,11 @@
         "tagline": "Your Mac, on any Android screen",
         "width": 1024
       }
-    ]
+    ],
+    "composeMark": {
+      "name": "nearpaneMark",
+      "out": "app/src/main/java/com/sanyamarya/nearpane/ui/NearpaneMark.g.kt",
+      "package": "com.sanyamarya.nearpane.ui"
+    }
   }
 }

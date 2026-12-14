@@ -24,4 +24,4 @@ keystore.properties
 .trail/cache/
 
 # Brand tooling (pnpm brand)
-/node_modules/
+node_modules/
