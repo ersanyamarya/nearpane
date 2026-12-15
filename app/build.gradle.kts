@@ -14,8 +14,8 @@ android {
     namespace = "com.sanyamarya.nearpane"
     ndkVersion = providers.gradleProperty("nearpane.ndkVersion").get()
     compileSdk {
-        version = release(36) {
-            minorApiLevel = 1
+        version = release(37) {
+            minorApiLevel = 2
         }
     }
 
