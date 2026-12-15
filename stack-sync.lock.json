@@ -221,8 +221,8 @@
 			"written": "467d500b01d72b483478da1ff8fefe15ee30b9144dbf9b8d8b7205d5424f59e3"
 		},
 		"tools/image-gen-tools/README.md": {
-			"source": "b7ac2cf4134dbcac1672a5ccb5113e3ae93284606423b6c1e22fffc08f2b8fdf",
-			"written": "b7ac2cf4134dbcac1672a5ccb5113e3ae93284606423b6c1e22fffc08f2b8fdf"
+			"source": "614fc0215a98db497459ed96bb3914040e496cd5febef5ccaaa5ecc79238ae9b",
+			"written": "614fc0215a98db497459ed96bb3914040e496cd5febef5ccaaa5ecc79238ae9b"
 		},
 		"tools/image-gen-tools/store.ts": {
 			"source": "676976f2cf2fecac2521978a5f41fcdcd3a50b5ea98b2fcd02460ac347387153",
@@ -245,5 +245,5 @@
 			"written": "5692f0776a8d519853813422e1f9d85d73a25e791f55564a7fd4b043129a74f7"
 		}
 	},
-	"stackCommit": "f5197b7655d5bc421ba11a15043f334e51122d62"
+	"stackCommit": "b841b985e217f466b2d4ecafca9b772cb7333b25"
 }

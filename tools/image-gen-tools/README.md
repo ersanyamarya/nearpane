@@ -3,7 +3,7 @@
 The one implementation of store and website images for a Flutter app: screen capture, the App Store and Play screenshot
 cards (iPhone, iPad, Mac, Play phone, Play tablet), the Play feature graphic, the store listing icons and the website's
 favicons, share card and screenshots. The brand files (logo, favicons, icons, share card of the docs site) are a separate command,
-`pnpm brand`, described in [brand and logo](../../docs/brand.md). Every image is HTML/CSS rendered in Playwright's Chromium (or resized with `sharp`),
+`pnpm brand`, described in [brand and logo](https://github.com/ersanyamarya/gentlemans-stack/blob/main/docs/brand.md). Every image is HTML/CSS rendered in Playwright's Chromium (or resized with `sharp`),
 so re-run a command after a UI or brand change.
 
 The brand command's `flutterMark` and `composeMark` targets write the mark as source code. `flutterMark` takes `{ "name": "BrandMark", "out": "lib/ui/brand_mark.g.dart" }`: the class name and a path ending in `.g.dart`. `composeMark` takes `{ "name": "brandMark", "out": "app/src/main/java/.../BrandMark.kt", "package": "com.example.ui" }`: a lowerCamel function name, a `.kt` path and a Kotlin package. Both take one colour parameter per role the mark uses.
@@ -12,7 +12,7 @@ The brand command's `flutterMark` and `composeMark` targets write the mark as so
 
 This package exports no library API. It is a CLI; its commands are under [Commands](#commands). The tool is an Nx project in `tools/image-gen-tools` and runs as plain
 Node (type stripping runs `.ts` files directly, no build step). The reasoning is in
-[docs/stack-tooling.md](../../docs/stack-tooling.md#store-and-website-images).
+[docs/stack-tooling.md](https://github.com/ersanyamarya/gentlemans-stack/blob/main/docs/stack-tooling.md#store-and-website-images).
 
 ## Before you start
 
