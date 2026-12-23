@@ -5,10 +5,15 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -18,6 +23,7 @@ import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.IBinder
 import android.os.SystemClock
+import android.util.Log
 import com.sanyamarya.nearpane.MainActivity
 import com.sanyamarya.nearpane.Prefs
 import com.sanyamarya.nearpane.R
@@ -27,8 +33,8 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -39,14 +45,17 @@ import kotlinx.coroutines.launch
  * Keeps the receiver listening while the app is in the background.
  *
  * Starting and stopping the receiver blocks (thread joins, NSD round trips), so all of it runs on
- * [worker], one thread, one job at a time. The main thread only posts to it.
+ * [worker], one thread, one job at a time. The main thread only posts to it. The worker is shared by all instances:
+ * after Quit and a quick relaunch, the old receiver has fully stopped before the new one starts.
  */
 class ReceiverService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val worker = ScheduledThreadPoolExecutor(1)
+    @Volatile private var destroyed = false
     private var pendingCheck: ScheduledFuture<*>? = null
     private lateinit var receiver: Receiver
     private lateinit var connectivity: ConnectivityManager
+    private var charging = false
+    private var hasFocus = false
     private var wifiLocks: List<WifiManager.WifiLock> = emptyList()
 
     /** Address the receiver was last announced on; null while offline. Touched only on [worker]. */
@@ -61,6 +70,29 @@ class ReceiverService : Service() {
         }
     }
 
+    private val powerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            charging = intent.action == Intent.ACTION_POWER_CONNECTED
+            updateWifiLock()
+        }
+    }
+
+    /** Another app took over the sound (or a call came in): stay silent until we get it back. Ducking is automatic. */
+    private val focusRequest by lazy {
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build(),
+            )
+            .setAcceptsDelayedFocusGain(true)
+            .setOnAudioFocusChangeListener { change ->
+                when (change) {
+                    AudioManager.AUDIOFOCUS_GAIN -> { hasFocus = true; Native.setMuted(false) }
+                    AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { hasFocus = false; Native.setMuted(true) }
+                }
+            }
+            .build()
+    }
+
     override fun onCreate() {
         val channel = NotificationChannel(CHANNEL, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW)
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
@@ -68,10 +100,17 @@ class ReceiverService : Service() {
 
         Native.discardUntilShown()
         receiver = Receiver(this)
-        worker.execute { announceAndStart() }
+        onWorker { announceAndStart() }
 
-        // While mirroring: keep Wi-Fi awake, bring the video to the front if the UI is hidden (see
-        // docs/decisions/overlay-fallback.md), and watch the frame count so a frozen stream shows as "Reconnecting".
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        charging = (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+        registerReceiver(
+            powerReceiver,
+            IntentFilter(Intent.ACTION_POWER_CONNECTED).apply { addAction(Intent.ACTION_POWER_DISCONNECTED) },
+        )
+
+        // While mirroring: keep Wi-Fi awake and bring the video to the front if the UI is hidden (see
+        // docs/decisions/overlay-fallback.md).
         scope.launch {
             Session.facts.map { it.mirroring }.distinctUntilChanged().collectLatest { active ->
                 updateWifiLock()
@@ -80,18 +119,17 @@ class ReceiverService : Service() {
                     return@collectLatest
                 }
                 try {
-                    coroutineScope {
-                        if (!Session.visible) launch { bringToFront() }
-                        val detector = StallDetector()
-                        detector.reset(SystemClock.elapsedRealtime())
-                        while (true) {
-                            delay(HEARTBEAT_MS)
-                            detector.poll(Native.framesRendered(), SystemClock.elapsedRealtime())?.let(Session::dispatch)
-                        }
-                    }
+                    if (!Session.visible) bringToFront()
+                    awaitCancellation()
                 } finally {
                     cancelMirroringNotification()
                 }
+            }
+        }
+        // While a Mac is connected, with or without video: notice when it goes silent, and hold audio focus.
+        scope.launch {
+            Session.facts.map { it.client != null || it.mirroring }.distinctUntilChanged().collectLatest { connected ->
+                if (connected) try { watchSession() } finally { dropAudioFocus() }
             }
         }
         // "Disconnected" is a short message, then back to Ready.
@@ -112,6 +150,46 @@ class ReceiverService : Service() {
             .build()
         connectivity.registerNetworkCallback(request, networkCallback)
     }
+
+    /** Runs until the session ends (cancelled) or the Mac is given up on. */
+    private suspend fun watchSession() {
+        val detector = SilenceDetector()
+        val start = SystemClock.elapsedRealtime()
+        detector.reset(start)
+        var hadAudio = false
+        while (true) {
+            delay(HEARTBEAT_MS)
+            val now = SystemClock.elapsedRealtime()
+            detector.poll(Native.heartbeats(), now)?.let(Session::dispatch)
+            if (detector.lost(now)) {
+                Log.i(TAG, "no sign of the Mac for ${SilenceDetector.LOST_MS / 1000} s, ending the session")
+                onWorker { restartReceiver() } // UxPlay cannot drop one connection
+                return
+            }
+            val audio = Native.audioActive()
+            if (audio && !hadAudio) takeAudioFocus()
+            hadAudio = audio
+            // The sound often starts just before the picture, so wait before calling it audio only.
+            val facts = Session.facts.value
+            if (audio && !facts.mirroring && !facts.audioOnly && now - start >= AUDIO_ONLY_MS) Session.dispatch(Event.AudioOnly)
+        }
+    }
+
+    private fun takeAudioFocus() {
+        if (hasFocus) return
+        val result = getSystemService(AudioManager::class.java).requestAudioFocus(focusRequest)
+        hasFocus = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        Native.setMuted(result == AudioManager.AUDIOFOCUS_REQUEST_DELAYED) // a call is on: silent until it ends
+    }
+
+    private fun dropAudioFocus() {
+        getSystemService(AudioManager::class.java).abandonAudioFocusRequest(focusRequest)
+        hasFocus = false
+        Native.setMuted(false)
+    }
+
+    /** Queues [job] unless this service is gone by the time it runs. */
+    private fun onWorker(job: () -> Unit) = worker.execute { if (!destroyed) job() }
 
     /**
      * Tries to show the video. With "Display over other apps" granted this works; without it Android may block
@@ -147,18 +225,20 @@ class ReceiverService : Service() {
     private fun scheduleNetworkCheck() {
         synchronized(this) {
             pendingCheck?.cancel(false)
-            pendingCheck = runCatching { worker.schedule({ onNetworkChanged() }, NetworkPolicy.DEBOUNCE_MS, TimeUnit.MILLISECONDS) }.getOrNull()
+            pendingCheck = worker.schedule({ if (!destroyed) onNetworkChanged() }, NetworkPolicy.DEBOUNCE_MS, TimeUnit.MILLISECONDS)
         }
     }
 
     /** On [worker]. */
     private fun announceAndStart() {
+        Session.dispatch(Event.Starting)
+        Session.dispatch(Event.StartError(null)) // before start: announcing can fail while it runs
         announcedIp = Receiver.localIp(this)
         Session.dispatch(Event.Name(Prefs.deviceName(this)))
         Session.dispatch(Event.Ip(announcedIp))
         Native.setLowLatency(Prefs.lowLatency(this))
         val ok = receiver.start()
-        Session.dispatch(Event.StartError(if (ok) null else "start failed"))
+        if (!ok) Session.dispatch(Event.StartError("start failed"))
         Session.dispatch(Event.Running(ok))
     }
 
@@ -197,7 +277,6 @@ class ReceiverService : Service() {
             ).onEach { it.setReferenceCounted(false) }
         }
         val isTv = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
-        val charging = getSystemService(BatteryManager::class.java)?.isCharging == true
         val want = isTv || Session.facts.value.mirroring || charging
         wifiLocks.forEach { if (want && !it.isHeld) it.acquire() else if (!want && it.isHeld) it.release() }
     }
@@ -218,12 +297,14 @@ class ReceiverService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_RESTART -> worker.execute { restartReceiver() }
+            ACTION_RESTART -> onWorker { restartReceiver() }
             // Stop and Quit end the service for good; it comes back on the next app launch or boot.
             ACTION_STOP -> {
                 stopSelf()
                 return START_NOT_STICKY
             }
+            // The app came to the front: take the sound back if another app had it.
+            else -> if (Native.audioActive()) takeAudioFocus()
         }
         return START_STICKY
     }
@@ -231,18 +312,25 @@ class ReceiverService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        destroyed = true
         scope.cancel()
+        unregisterReceiver(powerReceiver)
         connectivity.unregisterNetworkCallback(networkCallback)
         synchronized(this) { pendingCheck?.cancel(false) }
         wifiLocks.forEach { if (it.isHeld) it.release() }
-        Session.dispatch(Event.StartError(null))
-        Session.dispatch(Event.Running(false))
-        // Stopping blocks, so finish it on the worker; shutdown() lets that last job run.
-        worker.execute { receiver.stop() }
-        worker.shutdown()
+        Session.dispatch(Event.Stopped)
+        // Stopping blocks, so finish it on the worker. Said again afterwards: a start that was still running
+        // reports itself as up. A new service instance starts after this job and clears it.
+        worker.execute {
+            receiver.stop()
+            Session.dispatch(Event.Stopped)
+        }
     }
 
     companion object {
+        private val worker = ScheduledThreadPoolExecutor(1)
+        private const val TAG = "Nearpane"
+        private const val AUDIO_ONLY_MS = 3000L
         private const val CHANNEL = "receiver"
         private const val CHANNEL_MIRRORING = "mirroring"
         private const val MIRRORING_NOTIFICATION = 2

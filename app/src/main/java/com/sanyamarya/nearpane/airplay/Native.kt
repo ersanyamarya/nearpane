@@ -28,8 +28,14 @@ object Native {
     /** Lowest latency (fewer buffered frames, more late drops) instead of smooth playback; takes effect per frame. */
     @JvmStatic external fun setLowLatency(enabled: Boolean)
 
-    /** Frames shown since boot; the service compares samples to notice a stalled stream. */
-    @JvmStatic external fun framesRendered(): Long
+    /** Signs of life from the Mac since boot (frames shown and its keep-alives); compare samples to notice silence. */
+    @JvmStatic external fun heartbeats(): Long
+
+    /** Whether the Mac has an audio stream open. */
+    @JvmStatic external fun audioActive(): Boolean
+
+    /** Silences the Mac's sound while another app has audio focus. */
+    @JvmStatic external fun setMuted(muted: Boolean)
     @JvmStatic external fun setSurface(surface: Surface?)
 
     /** Throwaway output used while the UI is hidden, so decoding never stops. */

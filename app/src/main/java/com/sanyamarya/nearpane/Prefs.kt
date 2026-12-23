@@ -14,6 +14,9 @@ object Prefs {
     private const val NOTIFICATIONS_ASKED = "notifications_asked"
     const val MAX_NAME_LENGTH = 32
 
+    /** A DNS-SD name holds 63 bytes and `_raop._tcp` puts a 13-byte "MAC@" in front of ours. */
+    private const val MAX_NAME_BYTES = 50
+
     private fun prefs(context: Context) = context.getSharedPreferences("nearpane", Context.MODE_PRIVATE)
 
     fun startOnBoot(context: Context) = prefs(context).getBoolean(BOOT, true)
@@ -39,14 +42,31 @@ object Prefs {
 
     fun setNotificationsAsked(context: Context) = prefs(context).edit().putBoolean(NOTIFICATIONS_ASKED, true).apply()
 
-    /** Trimmed and length-limited name, or null when nothing usable is left. */
-    internal fun cleanName(raw: String?): String? = raw?.trim()?.take(MAX_NAME_LENGTH)?.trimEnd()?.takeIf { it.isNotBlank() }
+    /** Trimmed name, limited in length and in bytes without splitting a character; null when nothing usable is left. */
+    internal fun cleanName(raw: String?): String? {
+        val name = raw?.trim() ?: return null
+        var end = 0
+        var bytes = 0
+        while (end < name.length) {
+            val c = name.codePointAt(end)
+            val chars = Character.charCount(c)
+            bytes += when { // as JNI's modified UTF-8 writes it: 6 bytes for an emoji
+                c < 0x80 -> 1
+                c < 0x800 -> 2
+                chars == 1 -> 3
+                else -> 6
+            }
+            if (end + chars > MAX_NAME_LENGTH || bytes > MAX_NAME_BYTES) break
+            end += chars
+        }
+        return name.substring(0, end).trimEnd().ifEmpty { null }
+    }
 
     /** Saved name, else the system device name (set in system settings), else the model, else the app name. */
     fun deviceName(context: Context): String =
         cleanName(prefs(context).getString(NAME, null))
-            ?: Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() }
-            ?: Build.MODEL.takeIf { it.isNotBlank() }
+            ?: cleanName(Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME))
+            ?: cleanName(Build.MODEL)
             ?: Receiver.NAME
 
     fun setDeviceName(context: Context, value: String) =

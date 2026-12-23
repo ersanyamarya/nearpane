@@ -51,5 +51,7 @@ Stop and Quit live in the notification and in Settings.
 - **The screen says "Join the same Wi-Fi as your Mac":** the device has no Wi-Fi or Ethernet address yet.
 - **Nothing shows when the Mac connects, but you hear it:** open Nearpane; the video is already running. Allow
   "Display over other apps" in Settings to avoid this where the device supports it.
+- **It says "Reconnecting…":** the Mac went quiet (asleep, or off the Wi-Fi). After 15 seconds Nearpane ends the
+  session and is ready for a new one.
 - **Logs:** `adb logcat -s Nearpane`.
 

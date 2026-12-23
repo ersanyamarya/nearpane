@@ -55,7 +55,6 @@ class MainActivity : ComponentActivity() {
         setTheme(R.style.Theme_Nearpane)
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        ReceiverService.start(this)
         askForNotificationsOnce()
 
         setContent {
@@ -152,6 +151,7 @@ class MainActivity : ComponentActivity() {
                                 ReceiverService.restart(this@MainActivity)
                                 Prefs.deviceName(this@MainActivity)
                             },
+                            onStart = { ReceiverService.start(this@MainActivity) },
                             onRetry = { ReceiverService.restart(this@MainActivity) },
                             overlayPrompt = canAsk && !promptSeen,
                             overlayHint = !overlayGranted && (!canAsk || promptSeen),
@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        ReceiverService.start(this) // here, not in onCreate: it may have been stopped since
         overlayGranted = OverlayAccess.granted(this)
     }
 

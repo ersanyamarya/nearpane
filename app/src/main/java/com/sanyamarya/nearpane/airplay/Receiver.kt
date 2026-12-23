@@ -34,7 +34,7 @@ class Receiver(private val context: Context) : Native.Listener {
             return false
         }
         register("_raop._tcp", Native.serviceName(), port, Native.txt(airplay = false))
-        register("_airplay._tcp", name, port, Native.txt(airplay = true))
+        register(AIRPLAY, name, port, Native.txt(airplay = true))
         return true
     }
 
@@ -72,26 +72,35 @@ class Receiver(private val context: Context) : Native.Listener {
             this.port = port
             parseTxt(txt).forEach { (k, v) -> setAttribute(k, v) }
         }
-        val registration = Registration(type)
+        val registration = Registration(type) { actual ->
+            // Android renames a duplicate to "Name (2)"; show the name the Mac really lists.
+            if (type == AIRPLAY && actual != serviceName) Session.dispatch(Event.Name(actual))
+        }
         registrations += registration
         nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, registration)
     }
 
     /** One NSD registration; [done] opens once it is known to be gone (or never existed). */
-    private class Registration(val type: String) : NsdManager.RegistrationListener {
+    private class Registration(val type: String, val onRegistered: (String) -> Unit) : NsdManager.RegistrationListener {
         val done = CountDownLatch(1)
         @Volatile private var failed = false
+        @Volatile private var cancelled = false
 
         fun unregister(nsd: NsdManager) {
+            cancelled = true
             // Unregistering something that never registered throws, and its callback never comes.
             if (failed || runCatching { nsd.unregisterService(this) }.isFailure) done.countDown()
         }
 
-        override fun onServiceRegistered(i: NsdServiceInfo) = Unit
+        override fun onServiceRegistered(i: NsdServiceInfo) {
+            if (!cancelled) i.serviceName?.let(onRegistered)
+        }
         override fun onRegistrationFailed(i: NsdServiceInfo, code: Int) {
             failed = true
             done.countDown()
             Log.w(TAG, "registration failed ${i.serviceType} ${i.serviceName}: error $code")
+            // Not announced means no Mac can find us: say so and offer Retry instead of looking ready.
+            if (!cancelled) Session.dispatch(Event.StartError("announcing ${i.serviceType} failed ($code)"))
         }
         override fun onServiceUnregistered(i: NsdServiceInfo) = done.countDown()
         override fun onUnregistrationFailed(i: NsdServiceInfo, code: Int) = done.countDown()
@@ -109,6 +118,7 @@ class Receiver(private val context: Context) : Native.Listener {
     companion object {
         const val NAME = "Nearpane"
         private const val TAG = "Nearpane"
+        private const val AIRPLAY = "_airplay._tcp"
 
         internal fun parseTxt(bytes: ByteArray): Map<String, String> {
             val out = LinkedHashMap<String, String>()

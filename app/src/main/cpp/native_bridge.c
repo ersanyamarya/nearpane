@@ -95,8 +95,10 @@ static int64_t now_us(void)
     return (int64_t) t.tv_sec * 1000000 + t.tv_nsec / 1000;
 }
 
-/* Total frames shown since boot: the UI's heartbeat for "is video still flowing?". Always on. */
-static atomic_long rendered_total;
+/* Signs of life from the Mac since boot: frames shown plus its /feedback requests (every 1-2 s). A static
+ * screen sends no frames, so frames alone cannot tell it from a Mac that is gone. */
+static atomic_long heartbeats;
+static atomic_int open_conns; /* RTSP connections; 0 = nobody is there, whatever they said before leaving */
 
 /* Shared video clock (docs/decisions/av-sync.md). off_v is touched by the mirror thread only; the drain
  * thread asks for a raise through off_bump, and the audio path reads the published copy. */
@@ -376,7 +378,7 @@ static void *drain_loop(void *arg)
                 late_streak = 0;
                 if (at > now) AMediaCodec_releaseOutputBufferAtTime(d->codec, fifo[0].index, at * 1000);
                 else AMediaCodec_releaseOutputBuffer(d->codec, fifo[0].index, true);
-                atomic_fetch_add(&rendered_total, 1);
+                atomic_fetch_add(&heartbeats, 1);
                 STAT(if (fifo[0].target) {
                     int lead = (int) ((fifo[0].target - now) / 1000);
                     atomic_fetch_add(&st.frames_out, 1);
@@ -610,6 +612,22 @@ static void end_mirroring(int takeover)
 static void cb_video_reset(void *cls, reset_type_t type) { (void) cls; end_mirroring(type == RESET_TYPE_NOHOLD); }
 static void cb_conn_reset(void *cls, int reason) { (void) cls; (void) reason; end_mirroring(0); }
 
+static void cb_conn_feedback(void *cls) { (void) cls; atomic_fetch_add(&heartbeats, 1); }
+static void cb_conn_init(void *cls) { (void) cls; atomic_fetch_add(&open_conns, 1); }
+
+/* The last connection closed, perhaps without a TEARDOWN (Mac gone, audio only, or it gave up before any
+ * video): end the session, or the screen would name that Mac forever. UxPlay calls this before it joins
+ * the mirror thread, so admission is withdrawn first: late video must not start a decoder. */
+static void cb_conn_destroy(void *cls)
+{
+    (void) cls;
+    if (atomic_fetch_sub(&open_conns, 1) != 1) return;
+    pthread_mutex_lock(&g.lock);
+    g.admitted = 0;
+    pthread_mutex_unlock(&g.lock);
+    end_mirroring(0);
+}
+
 /* UxPlay calls this on the httpd thread from the session SETUP (the one with ekey/eiv), before
  * any stream SETUP. By then nohold has already dropped an older connection (video_reset NOHOLD). */
 static void cb_report_client(void *c, char *id, char *model, char *name, bool *admit)
@@ -676,6 +694,7 @@ static void teardown(JNIEnv *env)
     /* no lock held here: raop_destroy may run callbacks (end_mirroring, notify_mirroring) */
     if (g.raop) { raop_destroy(g.raop); g.raop = NULL; }
     if (g.dnssd) { dnssd_destroy(g.dnssd); g.dnssd = NULL; }
+    atomic_store(&open_conns, 0);
     pthread_mutex_lock(&g.lock);
     decoder_stop();
     g.start_pending = 0;
@@ -717,9 +736,9 @@ Java_com_sanyamarya_nearpane_airplay_Native_start(JNIEnv *env, jclass cls, jstri
     callbacks.conn_reset = cb_conn_reset;
     callbacks.report_client_request = cb_report_client;
     callbacks.check_register = cb_check_register;
-    callbacks.conn_init = cb_noop;
-    callbacks.conn_destroy = cb_noop;
-    callbacks.conn_feedback = cb_noop;
+    callbacks.conn_init = cb_conn_init;
+    callbacks.conn_destroy = cb_conn_destroy;
+    callbacks.conn_feedback = cb_conn_feedback;
     callbacks.video_pause = cb_noop;
     callbacks.video_resume = cb_noop;
     callbacks.video_flush = cb_noop;
@@ -803,10 +822,24 @@ Java_com_sanyamarya_nearpane_airplay_Native_setLowLatency(JNIEnv *env, jclass cl
 }
 
 JNIEXPORT jlong JNICALL
-Java_com_sanyamarya_nearpane_airplay_Native_framesRendered(JNIEnv *env, jclass cls)
+Java_com_sanyamarya_nearpane_airplay_Native_heartbeats(JNIEnv *env, jclass cls)
 {
     (void) env; (void) cls;
-    return (jlong) atomic_load(&rendered_total);
+    return (jlong) atomic_load(&heartbeats);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_sanyamarya_nearpane_airplay_Native_audioActive(JNIEnv *env, jclass cls)
+{
+    (void) env; (void) cls;
+    return (jboolean) audio_active();
+}
+
+JNIEXPORT void JNICALL
+Java_com_sanyamarya_nearpane_airplay_Native_setMuted(JNIEnv *env, jclass cls, jboolean muted)
+{
+    (void) env; (void) cls;
+    audio_set_muted(muted);
 }
 
 JNIEXPORT jbyteArray JNICALL

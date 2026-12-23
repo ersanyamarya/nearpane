@@ -18,6 +18,11 @@ class PrefsNameTest {
         assertEquals(Prefs.MAX_NAME_LENGTH, name.length)
     }
 
+    @Test fun fitsInADnsNameWithoutSplittingCharacters() {
+        assertEquals("居".repeat(16), Prefs.cleanName("居".repeat(30))) // 3 bytes each, 50 at most
+        assertEquals("📺".repeat(8), Prefs.cleanName("📺".repeat(30))) // 6 bytes each through JNI
+    }
+
     @Test fun noTrailingSpaceAfterTruncation() {
         val raw = "a".repeat(Prefs.MAX_NAME_LENGTH - 1) + " b"
         assertEquals("a".repeat(Prefs.MAX_NAME_LENGTH - 1), Prefs.cleanName(raw))

@@ -78,6 +78,7 @@ fun ReceiverScreen(
     onToggleVideoFill: () -> Unit,
     /** Saves the name and re-announces; returns the name that is now in effect. */
     onSaveName: (String) -> String,
+    onStart: () -> Unit,
     onRetry: () -> Unit,
     onQuit: () -> Unit,
     /** Show the one-time card asking for "Display over other apps". */
@@ -159,7 +160,7 @@ fun ReceiverScreen(
                 } else if (overlayPrompt && state is ReceiverState.Ready && !editing) {
                     OverlayCard(onOpen = onOverlayOpen, onNotNow = onOverlayDismiss)
                 } else {
-                    Status(state, deviceName = name, compact = compact, overlayHint = overlayHint, onRetry = onRetry)
+                    Status(state, deviceName = name, compact = compact, overlayHint = overlayHint, onStart = onStart, onRetry = onRetry)
                 }
             }
 
@@ -221,7 +222,7 @@ fun ReceiverScreen(
 /** The centre of the idle screen: one headline for the current state, plus what to do about it. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun Status(state: ReceiverState, deviceName: String, compact: Boolean, overlayHint: Boolean, onRetry: () -> Unit) {
+private fun Status(state: ReceiverState, deviceName: String, compact: Boolean, overlayHint: Boolean, onStart: () -> Unit, onRetry: () -> Unit) {
     // Long names step down a size so they wrap on spaces at most, never mid-word.
     val type = MaterialTheme.typography
     val big = when {
@@ -267,6 +268,13 @@ private fun Status(state: ReceiverState, deviceName: String, compact: Boolean, o
             is ReceiverState.Connecting -> {
                 val text = state.client?.let { highlighted(R.string.status_connecting, it, Mint) }
                 Headline(text ?: androidx.compose.ui.text.AnnotatedString(stringResource(R.string.status_connecting_unknown)), big, White)
+            }
+            is ReceiverState.AudioOnly -> Headline(highlighted(R.string.status_audio_only, state.client, Mint), big, White)
+            ReceiverState.Stopped -> {
+                Headline(stringResource(R.string.status_stopped), big, White)
+                Text(stringResource(R.string.stopped_hint), style = MaterialTheme.typography.bodyLarge, color = MutedOnDark, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                ControlButton(text = stringResource(R.string.start_button), onClick = onStart, filled = true)
             }
             is ReceiverState.Disconnected -> {
                 Headline(stringResource(R.string.status_disconnected), big, White)

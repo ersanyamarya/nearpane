@@ -16,6 +16,10 @@
     <!-- Connecting, mirroring, disconnecting -->
     <string name="status_connecting">Connecting to %1$s…</string>
     <string name="status_connecting_unknown">Connecting…</string>
+    <string name="status_audio_only">Playing audio from %1$s</string>
+    <string name="status_stopped">Nearpane is off</string>
+    <string name="stopped_hint">Your Mac can\'t find this screen until you start it again.</string>
+    <string name="start_button">Start</string>
     <string name="status_reconnecting">Reconnecting…</string>
     <string name="status_disconnected">Disconnected</string>
     <string name="status_disconnected_detail">%1$s stopped mirroring</string>

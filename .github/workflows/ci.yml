@@ -12,12 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4 # v3 installs the "tools" package, which no longer exists
 
       - name: Read the NDK version
         run: echo "NDK_VERSION=$(sed -n 's/^nearpane.ndkVersion=//p' gradle.properties)" >> "$GITHUB_ENV"

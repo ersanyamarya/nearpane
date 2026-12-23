@@ -26,6 +26,13 @@ and the Phase 5 clock rely on this.
 - `cb_set_codec_and_size` and `cb_audio_get_format` do nothing while `!admitted`. This keeps late video
   from the replaced connection (before its mirror thread is joined) from starting a decoder or reporting
   `onMirroring(true)` for a Mac that is gone. Ignored video returns 0, so UxPlay does not reset.
+- `conn_init`/`conn_destroy` count open connections. When the last one closes, the session ends even without a
+  TEARDOWN (the Mac gave up before any video, or only played audio). `admitted` is withdrawn first, because
+  UxPlay reports the close before it joins the mirror thread.
+- A Mac that vanishes (sleep, Wi-Fi off) closes nothing. UxPlay leaves that to the app: `conn_feedback` counts
+  the Mac's `/feedback` keep-alives into `Native.heartbeats()` together with shown frames. `ReceiverService`
+  shows "Reconnecting" after 5 s of silence and restarts the receiver after 15 s (UxPlay's own default). Frames
+  alone are not enough: a static Mac screen sends none.
 - Any other `video_reset` or `conn_reset` ends the session and clears the client ("mirroring ended").
 - All client fields live under `g.lock` (see native-threading.md). Upcalls follow the R9 rules.
 

@@ -8,6 +8,8 @@
   `conn_reset` on the thread that calls `Native.stop`.
 - **Drain thread**: one per decoder, detached. Pulls output buffers (10 ms timeout) and renders them.
 - **AAudio callback thread**: `on_audio` in audio.c, pops PCM from the ring.
+- **AAudio error thread**: `on_error` in audio.c (HDMI or Bluetooth output changed). It only sets `a.broken`, because
+  a stream may not be closed from its own callback; `audio_decode` reopens it under `a.lock`, once a second at most.
 
 ## Locks (none is ever held while taking another one, except a.lock -> a.ring_lock)
 | lock | guards | max hold |
@@ -59,4 +61,6 @@ After `stop` returns no codec exists and no upcall is in flight.
 - Every JNI upcall or object creation is followed by `jni_failed` (ExceptionCheck + log + clear) before any
   other JNI call.
 - Do not call `Native.stop` from `onMirroring`/`onClient`: `raop_destroy` would join the calling RAOP thread.
+- `Native.start`/`stop` run on one worker thread shared by all `ReceiverService` instances. A worker per instance let
+  a quitting service's late `stop` tear down the receiver a quick relaunch had just started.
 - Listener methods must stay non-blocking (they set StateFlows); `listener_clear` waits for them.

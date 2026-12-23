@@ -22,7 +22,7 @@ Nearpane is an Android TV app (Kotlin + Compose for TV + NDK C) that acts as a w
 - H.264 video via MediaCodec; AAC-ELD/LC audio via MediaCodec + AAudio (`audio.c`). Only AAC is advertised (`cn=2,3`) because there is no ALAC decoder. Foreground service and boot start come later.
 - No device in CI: testing needs the real TV on the same Wi-Fi (`adb connect <ip>:5555`); emulator NAT hides mDNS. An emulator is still good for UI work (idle screen, focus, settings); on an Apple-silicon Mac use an arm64 image, on Intel the `x86_64` ABI is built too.
 - The NDK version lives only in `gradle.properties` (`nearpane.ndkVersion`); `scripts/setup-deps.sh` and CI read it from there. ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64`.
-- UI state is one `Facts` value reduced by the pure `reduce()` in `airplay/ReceiverState.kt` into `ReceiverState` (Starting, Ready, Offline, Connecting, Mirroring, Stalled, Disconnected, Error). Writers call `Session.dispatch(Event)`; the UI reads `Session.facts`. User-visible strings are in `res/values/strings.xml`.
+- UI state is one `Facts` value reduced by the pure `reduce()` in `airplay/ReceiverState.kt` into `ReceiverState` (Starting, Stopped, Ready, Offline, Connecting, AudioOnly, Mirroring, Stalled, Disconnected, Error). Writers call `Session.dispatch(Event)`; the UI reads `Session.facts`. User-visible strings are in `res/values/strings.xml`.
 - Plug and play is a product rule: no PIN, pairing or approval prompt, and nothing that needs adb for normal use.
 
 ## Commands
@@ -43,9 +43,9 @@ scripts/host-tests.sh            # host-compiled C tests (scripts/host-tests/*_t
 
 ## Build setup
 
-- AGP 9.0.1, Gradle 9.2.1, Kotlin 2.0.21. AGP 9 provides built-in Kotlin support, so there is no `org.jetbrains.kotlin.android` plugin — only `kotlin.compose`. Don't add the kotlin-android plugin.
+- AGP 9.5.3, Gradle 9.9.4, Kotlin 2.5.0. AGP 9 provides built-in Kotlin support, so there is no `org.jetbrains.kotlin.android` plugin — only `kotlin.compose`. Don't add the kotlin-android plugin.
 - All versions live in the version catalog `gradle/libs.versions.toml`; reference deps via `libs.*` aliases.
-- `compileSdk` 36 (minor 1, new `compileSdk { version = release(...) }` DSL), `targetSdk` 36, `minSdk` 29, Java 11 bytecode.
+- `compileSdk` 37 (minor 2, new `compileSdk { version = release(...) }` DSL), `targetSdk` 36, `minSdk` 29, Java 11 bytecode.
 - Repositories are centralized in `settings.gradle.kts` (`FAIL_ON_PROJECT_REPOS`) — don't add repositories in module build files.
 
 ## UI conventions

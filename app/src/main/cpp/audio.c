@@ -35,6 +35,9 @@ static struct {
     AMediaCodec *codec;
     AAudioStream *stream;
     _Atomic float gain; /* written by the volume callback, read by the decode path */
+    atomic_int muted, active; /* audio focus lost / a stream is open */
+    atomic_int broken;   /* the output went away (HDMI or Bluetooth change): audio_decode reopens it */
+    int64_t reopen_us;   /* earliest next try (a.lock) */
     /* playout ring, shared between the RAOP thread and the AAudio callback */
     pthread_mutex_t ring_lock;
     ring_t ring;
@@ -54,6 +57,7 @@ static void close_locked(void)
 {
     if (a.codec) { AMediaCodec_stop(a.codec); AMediaCodec_delete(a.codec); a.codec = NULL; }
     if (a.stream) { AAudioStream_close(a.stream); a.stream = NULL; }
+    atomic_store(&a.active, 0);
 }
 
 static int64_t now_us(void)
@@ -74,6 +78,14 @@ static aaudio_data_callback_result_t on_audio(AAudioStream *s, void *user, void 
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 
+/* AAudio error thread. The stream may not be closed from here, so only leave a note. */
+static void on_error(AAudioStream *s, void *user, aaudio_result_t error)
+{
+    (void) s; (void) user;
+    LOGI("audio output lost (%s), reopening", AAudio_convertResultToText(error));
+    atomic_store(&a.broken, 1);
+}
+
 static int open_stream(void)
 {
     AAudioStreamBuilder *b;
@@ -84,6 +96,7 @@ static int open_stream(void)
     AAudioStreamBuilder_setChannelCount(b, CHANNELS);
     AAudioStreamBuilder_setSampleRate(b, RATE);
     AAudioStreamBuilder_setDataCallback(b, on_audio, NULL);
+    AAudioStreamBuilder_setErrorCallback(b, on_error, NULL);
     aaudio_result_t r = AAudioStreamBuilder_openStream(b, &a.stream);
     AAudioStreamBuilder_delete(b);
     if (r != AAUDIO_OK) { LOGE("AAudio open failed: %d", r); a.stream = NULL; return -1; }
@@ -126,9 +139,26 @@ void audio_start(int ct)
         close_locked();
         goto out;
     }
+    atomic_store(&a.broken, 0);
+    atomic_store(&a.active, 1);
     LOGI("audio started (type %d)", ct);
 out:
     pthread_mutex_unlock(&a.lock);
+}
+
+/* Moves playback to the current output after on_error, at most one try per second (a.lock held). */
+static void reopen_if_broken(int64_t now)
+{
+    if (!atomic_load(&a.broken) || now < a.reopen_us) return;
+    a.reopen_us = now + 1000000;
+    if (a.stream) { AAudioStream_close(a.stream); a.stream = NULL; }
+    atomic_store(&a.broken, 0);
+    if (open_stream()) {
+        if (a.stream) { AAudioStream_close(a.stream); a.stream = NULL; }
+        atomic_store(&a.broken, 1);
+    } else {
+        LOGI("audio output reopened");
+    }
 }
 
 /* AAudio timestamp, refreshed at most every 200 ms (a.lock held; the call does not block). */
@@ -192,6 +222,7 @@ void audio_decode(const uint8_t *data, int len, int64_t ts_us)
     pthread_mutex_lock(&a.lock);
     if (!a.codec) goto out;
     int64_t now = now_us();
+    reopen_if_broken(now);
     if (ts_us) offset_update(&a.off_a, now, ts_us);
 
     /* wait up to 10 ms for a free decoder input so a busy moment does not drop the packet */
@@ -203,11 +234,11 @@ void audio_decode(const uint8_t *data, int len, int64_t ts_us)
         if (n) memcpy(in, data, n);
         AMediaCodec_queueInputBuffer(a.codec, i, 0, n, ts_us, 0);
     }
-    refresh_ts(now);
+    if (a.stream) refresh_ts(now);
 
     AMediaCodecBufferInfo info;
     ssize_t o;
-    float gain = atomic_load(&a.gain);
+    float gain = atomic_load(&a.muted) ? 0.0f : atomic_load(&a.gain);
     while ((o = AMediaCodec_dequeueOutputBuffer(a.codec, &info, 0)) >= 0) {
         size_t cap;
         int16_t *pcm = (int16_t *) (AMediaCodec_getOutputBuffer(a.codec, o, &cap) + info.offset);
@@ -215,7 +246,7 @@ void audio_decode(const uint8_t *data, int len, int64_t ts_us)
         if (gain != 1.0f) {
             for (int s = 0; s < samples; s++) pcm[s] = (int16_t) (pcm[s] * gain);
         }
-        place_and_push(pcm, samples / CHANNELS, info.presentationTimeUs, now);
+        if (a.stream) place_and_push(pcm, samples / CHANNELS, info.presentationTimeUs, now);
         AMediaCodec_releaseOutputBuffer(a.codec, o, false);
     }
 #ifdef NEARPANE_STATS
@@ -255,3 +286,7 @@ void audio_set_volume_db(float db)
 {
     atomic_store(&a.gain, db <= -144.0f ? 0.0f : powf(10.0f, db / 20.0f));
 }
+
+void audio_set_muted(int muted) { atomic_store(&a.muted, muted ? 1 : 0); }
+
+int audio_active(void) { return atomic_load(&a.active); }
