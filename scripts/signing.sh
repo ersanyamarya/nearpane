@@ -262,6 +262,9 @@ cmd_create() {
   cmd_backup
 }
 
+# The passwords file without the key's folder, which differs between computers after a restore.
+without_folder() { grep -vE '^[[:space:]]*storeFile[[:space:]]*[=:]' "$1" || true; }
+
 cmd_check() {
   local bad=0 key zip
   detect
@@ -289,7 +292,7 @@ cmd_check() {
     printf 'Backup:      none yet\n'
   else
     open_zip "$zip"
-    if cmp -s "$Z_KEY" "$key" && cmp -s "$Z_PROPS" "$PROPS"; then
+    if cmp -s "$Z_KEY" "$key" && [ "$(without_folder "$Z_PROPS")" = "$(without_folder "$PROPS")" ]; then
       printf 'Backup:      %s (up to date)\n' "$zip"
     else
       printf 'Backup:      %s (differs from the current files)\n' "$zip"; bad=1
