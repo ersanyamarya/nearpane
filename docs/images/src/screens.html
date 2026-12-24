@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- README screenshots, 1000x480. tv-idle.png and phone-idle.png are the real app on an emulator; the TV one has the phone status bar painted out. -->
+<html id="dark" lang="en">
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+  body { height: 480px; }
+  figure { position: absolute; margin: 0; }
+  img { display: block; width: 100%; }
+  .tv { left: 56px; top: 40px; width: 640px; padding: 8px; background: var(--shell); border-radius: 14px; }
+  .tv img { border-radius: 6px; }
+  .phone { right: 56px; top: 40px; width: 184px; padding: 6px; background: var(--shell); border-radius: 16px; }
+  .phone img { border-radius: 10px; }
+  p { position: absolute; margin: 0; top: 440px; font-size: 14px; line-height: 1; color: var(--quiet); }
+</style>
+<figure class="tv"><img src="tv-idle.png" alt=""></figure>
+<figure class="phone"><img src="phone-idle.png" alt=""></figure>
+<p style="left: 56px">On a TV</p>
+<p style="left: 760px; width: 184px; text-align: center">On a phone</p>
+</html>

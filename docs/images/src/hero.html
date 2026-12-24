@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- README hero, 1000x500. An illustration: the same picture on a Mac and on a TV, not a screenshot of mirroring. -->
+<html id="dark" lang="en">
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+  body { height: 500px; }
+  footer { position: absolute; left: 56px; right: 56px; bottom: 36px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding-top: 24px; }
+  .lockup { display: flex; gap: 16px; align-items: center; font: 700 38px/1 Mono; letter-spacing: -0.02em; }
+  .lockup svg { width: 48px; height: 48px; }
+  .line { font-size: 17px; color: var(--quiet); }
+  .label { font: 700 16px Mono; fill: var(--ink); }
+</style>
+<svg width="1000" height="376" viewBox="0 0 1000 376" role="img" aria-label="The same picture on a Mac and on an Android TV">
+  <defs>
+    <symbol id="scene" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice">
+      <rect width="320" height="180" fill="#dcf9ef"/>
+      <circle cx="222" cy="72" r="34" fill="#ffd60a"/>
+      <path d="M0 122 62 74Q74 65 86 74L146 120 186 92Q198 84 210 92L320 160V180H0Z" fill="#2bd9a0"/>
+      <path d="M0 150Q80 118 160 146T320 138V180H0Z" fill="#12a879"/>
+      <path d="M0 168Q90 146 180 164T320 160V180H0Z" fill="#0b7a58"/>
+    </symbol>
+    <clipPath id="mac"><rect x="84" y="140" width="256" height="160" rx="6"/></clipPath>
+    <clipPath id="tv"><rect x="496" y="76" width="440" height="248" rx="6"/></clipPath>
+  </defs>
+
+  <text class="label" x="56" y="52">Your Mac</text>
+  <text class="label" x="488" y="52">Any Android screen</text>
+
+  <!-- laptop -->
+  <rect x="76" y="132" width="272" height="180" rx="14" fill="var(--shell)"/>
+  <g clip-path="url(#mac)"><use href="#scene" x="84" y="140" width="256" height="160"/></g>
+  <path d="M56 312H368V318Q368 328 358 328H66Q56 328 56 318Z" fill="var(--shell)"/>
+
+  <!-- over Wi-Fi -->
+  <g fill="none" stroke-width="6" stroke-linecap="round" stroke="var(--mint)">
+    <path d="M400 208Q412 224 400 240"/>
+    <path d="M418 196Q438 224 418 252"/>
+    <path d="M436 184Q464 224 436 264"/>
+  </g>
+
+  <!-- TV -->
+  <rect x="488" y="68" width="456" height="264" rx="14" fill="var(--shell)"/>
+  <g clip-path="url(#tv)"><use href="#scene" x="496" y="76" width="440" height="248"/></g>
+  <path d="M596 332H612L604 352H588ZM820 332H836L844 352H828Z" fill="var(--shell)"/>
+</svg>
+<footer>
+  <div class="lockup">
+    <svg viewBox="32 32 192 192" aria-hidden="true">
+      <rect fill="#111" x="32" y="32" width="152" height="152" rx="40"/><rect fill="#ffd60a" x="48" y="48" width="120" height="120" rx="24"/>
+      <rect fill="#111" x="72" y="72" width="152" height="152" rx="40"/><rect fill="#2bd9a0" x="88" y="88" width="120" height="120" rx="24"/>
+    </svg>
+    nearpane
+  </div>
+  <div class="line">Your Mac, on any Android screen</div>
+</footer>
+</html>

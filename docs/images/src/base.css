@@ -1,0 +1,8 @@
+/* Shared by the README pictures. Colours and type are those of docs/brand.md. "#dark" in the URL switches the theme. */
+@font-face { font-family: Mono; src: url(../../../app/src/main/res/font/jetbrains_mono_regular.ttf); font-weight: 400; }
+@font-face { font-family: Mono; src: url(../../../app/src/main/res/font/jetbrains_mono_bold.ttf); font-weight: 700; }
+:root { --paper: #ffffff; --ink: #111111; --quiet: #5e5e5e; --line: #d9d9d9; --shell: #111111; --mint: #2bd9a0; --yellow: #ffd60a; --mint-tint: #dcf9ef; }
+:root:target { --paper: #111111; --ink: #ffffff; --quiet: #a8a8a8; --line: #3a3a3a; --shell: #4a4a4a; --mint-tint: #0f3d2f; }
+* { box-sizing: border-box; }
+body { margin: 0; width: 1000px; background: var(--paper); color: var(--ink); font: 400 16px/1.5 Mono; }
+svg { display: block; }

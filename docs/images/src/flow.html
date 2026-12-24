@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- README diagram, 1000x400, drawn with the diagram-design rules in the colours of docs/brand.md. -->
+<html id="dark" lang="en">
+<meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+  svg { fill: var(--ink); }
+  .name { font: 700 16px Mono; }
+  .sub { font: 12px Mono; fill: var(--quiet); }
+  .tag { font: 12px Mono; fill: var(--quiet); letter-spacing: 0.08em; }
+  .box { fill: var(--paper); stroke: var(--ink); }
+  .out { fill: var(--paper); stroke: var(--quiet); }
+  .focal { fill: var(--mint-tint); stroke: var(--mint); stroke-width: 2; }
+  .wire { fill: none; stroke: var(--quiet); stroke-width: 1.2; marker-end: url(#arrow); }
+</style>
+<svg width="1000" height="400" viewBox="0 0 1000 400" role="img" aria-labelledby="flow-title flow-desc">
+  <title id="flow-title">How your Mac's picture reaches the screen</title>
+  <desc id="flow-desc">Nearpane announces its name on your Wi-Fi. Your Mac finds it and sends picture and sound. Nearpane decodes both on the Android device and plays them in step on the screen and speakers.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0 8 3 0 6Z" fill="var(--quiet)"/></marker>
+  </defs>
+
+  <rect x="376" y="32" width="600" height="336" rx="8" fill="none" stroke="var(--line)" stroke-dasharray="4 4"/>
+  <text class="tag" x="396" y="60">YOUR ANDROID DEVICE</text>
+
+  <path class="wire" stroke-dasharray="5 4" d="M408 176H192"/>
+  <path class="wire" d="M192 224H408"/>
+  <path class="wire" d="M600 184H624Q632 184 632 176V152Q632 144 640 144H664"/>
+  <path class="wire" d="M600 216H624Q632 216 632 224V248Q632 256 640 256H664"/>
+  <path class="wire" d="M824 144H856"/>
+  <path class="wire" d="M824 256H856"/>
+
+  <g class="tag" text-anchor="middle">
+    <text x="284" y="164">ITS NAME</text>
+    <text x="284" y="248">PICTURE + SOUND</text>
+  </g>
+
+  <rect class="box" x="24" y="152" width="168" height="96" rx="8"/>
+  <text class="name" x="108" y="196" text-anchor="middle">Your Mac</text>
+  <text class="sub" x="108" y="220" text-anchor="middle">Screen Mirroring</text>
+
+  <rect class="focal" x="408" y="152" width="192" height="96" rx="8"/>
+  <text class="name" x="504" y="196" text-anchor="middle">Nearpane</text>
+  <text class="sub" x="504" y="220" text-anchor="middle">receives, keeps time</text>
+
+  <rect class="box" x="664" y="104" width="160" height="80" rx="8"/>
+  <text class="name" x="744" y="140" text-anchor="middle">Video</text>
+  <text class="sub" x="744" y="164" text-anchor="middle">H.264, 1080p</text>
+  <rect class="box" x="664" y="216" width="160" height="80" rx="8"/>
+  <text class="name" x="744" y="252" text-anchor="middle">Audio</text>
+  <text class="sub" x="744" y="276" text-anchor="middle">AAC</text>
+
+  <rect class="out" x="856" y="104" width="104" height="80" rx="8"/>
+  <text class="name" x="908" y="148" text-anchor="middle">Screen</text>
+  <rect class="out" x="856" y="216" width="104" height="80" rx="8"/>
+  <text class="name" x="908" y="260" text-anchor="middle">Speakers</text>
+
+  <text class="tag" x="744" y="336" text-anchor="middle">PLAYED ON ONE CLOCK</text>
+</svg>
+</html>
