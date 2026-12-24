@@ -8,6 +8,15 @@ Status: discovery, extended desktop, and AAC audio work, with video and audio ke
 advertises up to 1080p (H.264). 4K and HEVC need an on-device check first (see `docs/decisions/hevc.md`). ALAC
 (lossless) is not supported. A Fit/Fill video option and a "Lowest latency" mode are in Settings.
 
+## Install
+
+1. On the Android device, download the `.apk` file from the
+   [latest release](https://github.com/ersanyamarya/nearpane/releases/latest).
+2. Open it, and allow your browser or file manager to install unknown apps when Android asks.
+3. On a TV without a browser, copy the file over with a USB stick or a file-sending app, then open it in a file manager.
+
+Needs Android 10 or newer. To update, install the newer APK over the old one.
+
 ## Build
 
 ```bash
@@ -30,6 +39,9 @@ Checks: `./gradlew assembleDebug lint test && scripts/host-tests.sh`. Release bu
 ## License
 
 GPL-3.0, inherited from [UxPlay](https://github.com/FDH2/UxPlay). See `LICENSE`.
+
+Nearpane is an independent project. It is not affiliated with, endorsed by or sponsored by Apple Inc. AirPlay, Mac and
+macOS are trademarks of Apple Inc.
 
 ## Connect
 

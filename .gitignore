@@ -25,3 +25,6 @@ keystore.properties
 
 # Brand tooling (pnpm brand)
 node_modules/
+
+# Copies of the release signing key and its passwords. Never commit.
+/signing-backup/
