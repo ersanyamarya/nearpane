@@ -63,7 +63,6 @@ Everything travels over your own network.
 
 ## Known limits
 
-- The latest connection and audio changes in 1.0.0 have not been tested with a real Mac and Android device.
 - Music-only AirPlay is not supported. Use Screen Mirroring and play the music on your Mac.
 - No 4K or HEVC yet. The reasons are in [the HEVC decision](docs/decisions/hevc.md).
 - One Mac at a time. A newly connected Mac takes over.

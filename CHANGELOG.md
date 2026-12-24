@@ -14,6 +14,5 @@ First public release. Nearpane turns an Android TV, phone or tablet into a wirel
 
 ### Known limits
 
-- The latest connection and audio changes have not been tested with a real Mac and Android device.
 - Music-only AirPlay is not supported. Use Screen Mirroring instead.
 - No 4K or HEVC.
